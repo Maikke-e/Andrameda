@@ -11,7 +11,8 @@ from dataclasses import dataclass, asdict
 from collections import defaultdict
 import threading
 
-from config import CONTEXT_MAX_COMMANDS, CONTEXT_TTL, DATA_DIR
+from config import CONTEXT_MAX_COMMANDS, CONTEXT_TTL, DATA_DIR, CACHE_TTL_MINUTES, LEARNING_ENABLED
+from core.memory_manager import MemoryManager
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,9 @@ class ContextManager:
     - Location awareness
     - Command frequency analysis
     - Context-dependent command interpretation
+    - Hot cache and permanent memory integration
+    - Dialog continuation support
+    - Learning from permanent memory
     """
     
     def __init__(self):
@@ -91,6 +95,9 @@ class ContextManager:
         self.max_commands = CONTEXT_MAX_COMMANDS
         self.ttl = CONTEXT_TTL
         
+        # Memory manager for hot cache and permanent memory
+        self.memory_manager = MemoryManager()
+        
         # Command patterns for context-dependent interpretation
         self.context_patterns = {
             'morning': ['будильник', 'утро', 'проснулся', 'завтрак'],
@@ -99,12 +106,20 @@ class ContextManager:
             'entertainment': ['музыка', 'видео', 'youtube', 'игра', 'фильм']
         }
         
+        # Patterns for detecting short responses
+        self.short_response_patterns = {
+            'affirmative': ['да', 'конечно', 'хочу', 'хочу подробнее', 'хочу ещё', 'продолжай', 
+                           'давай', 'ок', 'окей', 'согласен', 'ага', 'угу', 'слушаю'],
+            'negative': ['нет', 'не хочу', 'не надо', 'отмена', 'стоп', 'хватит', 'не нужно'],
+            'more': ['подробнее', 'ещё', 'ещё подробнее', 'расскажи', 'давай', 'хочу знать']
+        }
+        
         logger.info(f"ContextManager initialized (max_commands={self.max_commands})")
     
     def add_command(self, user_id: int, command: str,
-                   response: str = "", emotion: str = "neutral",
-                   action_type: str = "", success: bool = True):
-        """Add user command to context"""
+                    response: str = "", emotion: str = "neutral",
+                    action_type: str = "", success: bool = True):
+        """Add user command to context and hot cache"""
         with self.lock:
             entry = ContextEntry(
                 role='user',
@@ -124,12 +139,16 @@ class ContextManager:
             # Update multimodal context
             self._update_multimodal_context(user_id, command)
             
+            # Add to hot cache
+            topic = self._extract_topic(command)
+            self.add_to_memory(user_id, command, topic=topic)
+            
             logger.debug(f"Added user command to context for user {user_id}: {command}")
 
     def add_assistant_response(self, user_id: int, response: str,
-                               emotion: str = "neutral",
-                               action_type: str = ""):
-        """Add assistant response to context"""
+                                emotion: str = "neutral",
+                                action_type: str = ""):
+        """Add assistant response to context and hot cache"""
         with self.lock:
             entry = ContextEntry(
                 role='assistant',
@@ -145,7 +164,33 @@ class ContextManager:
             if len(self.contexts[user_id]) > self.max_commands:
                 self.contexts[user_id] = self.contexts[user_id][-self.max_commands:]
             
+            # Add to hot cache
+            topic = self._extract_topic(response)
+            self.add_to_memory(user_id, "", response, topic=topic)
+            
             logger.debug(f"Added assistant response to context for user {user_id}")
+    
+    def _extract_topic(self, text: str) -> str:
+        """Extract topic from user message for memory categorization"""
+        text_lower = text.lower()
+        
+        # Simple topic extraction based on keywords
+        topics = {
+            'food': ['салат', 'еда', 'food', 'рецепт', 'готов', 'cook', 'кухня'],
+            'news': ['новости', 'news', 'события', 'событие'],
+            'browser': ['браузер', 'browser', 'youtube', 'ютуб', 'вк', 'vk', 'гугл'],
+            'reminder': ['напоминание', 'напомни', 'таймер', 'будильник', 'alarm'],
+            'system': ['статус', 'состояние', 'как дела', 'система'],
+            'file': ['файл', 'file', 'документ', 'текст'],
+            'window': ['окно', 'window', 'сверни', 'разверни', 'переключись']
+        }
+        
+        for topic, keywords in topics.items():
+            for keyword in keywords:
+                if keyword in text_lower:
+                    return topic
+        
+        return 'general'
 
     def get_conversation_history(self, user_id: int,
                                   max_entries: int = None) -> List[Dict]:
@@ -426,3 +471,150 @@ class ContextManager:
             
         except Exception as e:
             logger.error(f"Failed to load contexts: {e}")
+    
+    # ============== Memory Management Methods ==============
+    
+    def add_to_memory(self, user_id: int, user_message: str,
+                       assistant_response: str = "", topic: str = ""):
+        """Add interaction to memory (hot cache + permanent)"""
+        self.memory_manager.add_interaction(user_id, user_message, assistant_response, topic)
+    
+    def add_assistant_to_memory(self, user_id: int, response: str, topic: str = ""):
+        """Add only assistant response to memory (used after LLM response)"""
+        self.memory_manager.add_interaction(user_id, "", response, topic)
+    
+    def get_memory_context(self, user_id: int) -> List[Dict]:
+        """Get context from memory manager (hot cache + recent permanent)"""
+        return self.memory_manager.get_context_for_continuation(user_id)
+    
+    def is_short_affirmative(self, text: str) -> bool:
+        """Check if text is a short affirmative response"""
+        text_lower = text.lower().strip()
+        for pattern in self.short_response_patterns['affirmative']:
+            if pattern in text_lower:
+                return True
+        return False
+    
+    def is_short_negative(self, text: str) -> bool:
+        """Check if text is a short negative response"""
+        text_lower = text.lower().strip()
+        for pattern in self.short_response_patterns['negative']:
+            if pattern in text_lower:
+                return True
+        return False
+    
+    def is_short_more(self, text: str) -> bool:
+        """Check if text is a short 'more' response"""
+        text_lower = text.lower().strip()
+        for pattern in self.short_response_patterns['more']:
+            if pattern in text_lower:
+                return True
+        return False
+    
+    def get_continuation_context(self, user_id: int) -> Optional[Dict]:
+        """
+        Get context for dialog continuation.
+        Returns info about what topic was last offered.
+        """
+        last_topic = self.memory_manager.get_last_offered_topic(user_id)
+        if last_topic:
+            return {
+                'type': 'continuation',
+                'topic': last_topic,
+                'history': self.get_conversation_history(user_id)
+            }
+        return None
+    
+    def get_learning_context(self, user_id: int) -> List[Dict]:
+        """Get context from permanent memory for learning purposes"""
+        if LEARNING_ENABLED:
+            return self.memory_manager.get_learning_context(user_id)
+        return []
+    
+    def get_topic_summary(self, user_id: int) -> Dict[str, int]:
+        """Get summary of topics from permanent memory"""
+        return self.memory_manager.get_topic_summary(user_id)
+    
+    def migrate_cache_to_permanent(self, user_id: int):
+        """Migrate expired cache entries to permanent memory"""
+        self.memory_manager.migrate_to_permanent(user_id)
+    
+    def get_hot_cache(self, user_id: int) -> List[Dict]:
+        """Get hot cache entries for user"""
+        return self.memory_manager.get_hot_cache(user_id)
+    
+    def clear_hot_cache(self, user_id: int):
+        """Clear hot cache for user"""
+        self.memory_manager.clear_cache(user_id)
+    
+    def clear_permanent_memory(self, user_id: int):
+        """Clear permanent memory for user"""
+        self.memory_manager.clear_permanent(user_id)
+    
+    def get_enhanced_context(self, user_id: int) -> List[Dict]:
+        """
+        Get enhanced context combining:
+        - Hot cache (most recent interactions)
+        - Recent permanent memory
+        - Learning context
+        """
+        context = []
+        
+        # Add hot cache (most recent interactions within TTL)
+        hot_cache = self.get_hot_cache(user_id)
+        for entry in hot_cache:
+            context.append({
+                'role': entry['role'],
+                'content': entry['content']
+            })
+        
+        # Add learning context (from permanent memory)
+        if LEARNING_ENABLED:
+            learning = self.get_learning_context(user_id)
+            for entry in learning[:3]:  # Last 3 from permanent
+                context.append({
+                    'role': entry['role'],
+                    'content': entry['content']
+                })
+        
+        return context
+    
+    def detect_continuation_intent(self, user_id: int, text: str) -> Optional[str]:
+        """
+        Detect if user wants to continue previous topic.
+        Returns the topic to continue or None.
+        """
+        text_lower = text.lower().strip()
+        
+        # Check for short affirmative responses
+        if self.is_short_affirmative(text):
+            return self.memory_manager.get_last_offered_topic(user_id)
+        
+        # Check for explicit continuation keywords
+        continuation_keywords = ['продолжи', 'продолжить', 'давай', 'расскажи', 'хочу знать']
+        for keyword in continuation_keywords:
+            if keyword in text_lower:
+                return self.memory_manager.get_last_offered_topic(user_id)
+        
+        return None
+    
+    def get_context_for_llm(self, user_id: int, current_text: str = "") -> List[Dict]:
+        """
+        Get context optimized for LLM processing.
+        Includes memory context and detects continuation intent.
+        """
+        context = []
+        
+        # Check if this is a continuation response
+        if current_text and self.detect_continuation_intent(user_id, current_text):
+            # Add special context for continuation
+            context.append({
+                'role': 'system',
+                'content': 'Пользователь просит продолжить предыдущую тему. Используй историю диалога для ответа.'
+            })
+        
+        # Add enhanced context (from hot cache and permanent memory)
+        # Note: current_text is already in hot_cache from add_command
+        context.extend(self.get_enhanced_context(user_id))
+        
+        return context

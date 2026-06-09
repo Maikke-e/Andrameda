@@ -1,5 +1,5 @@
 # ============================================
-# TTS Engine with Caching and Streaming
+# TTS Engine with Dual Engine Support
 # ============================================
 
 import asyncio
@@ -22,7 +22,11 @@ from config import (
     TTS_CACHE_DIR, 
     TTS_STREAMING_ENABLED,
     TTS_STREAMING_CHUNK_SIZE,
-    DATA_DIR
+    DATA_DIR,
+    TTS_PRIMARY_ENGINE,
+    TTS_FALLBACK_ENGINE,
+    TTS_AUTO_FALLBACK,
+    TTS_SILERO_SPEAKER
 )
 
 logger = logging.getLogger(__name__)
@@ -59,10 +63,13 @@ class TTSCacheEntry:
 
 class TTSEngine:
     """
-    Text-to-Speech Engine with caching and streaming support
+    Text-to-Speech Engine with dual engine support.
     
     Features:
-    - Silero TTS model
+    - Edge TTS (primary) - online, high quality
+    - Silero TTS (fallback) - offline, local model
+    - Automatic fallback when internet is unavailable
+    - Manual engine switching via 'Смена ТТС' command
     - File-based caching
     - Streaming audio generation
     - Emotion-aware speech
@@ -76,23 +83,36 @@ class TTSEngine:
         self.streaming_enabled = TTS_STREAMING_ENABLED
         self.chunk_size = TTS_STREAMING_CHUNK_SIZE
         
+        # Current engine mode: 'edge' or 'silero'
+        self._current_engine = TTS_PRIMARY_ENGINE
+        self._auto_fallback = TTS_AUTO_FALLBACK
+        
+        # Silero model (offline fallback)
         self.model = None
-        self.speaker = None
+        self.speaker = TTS_SILERO_SPEAKER
         self.sample_rate = 48000
         
+        # Cache
         self.cache: Dict[str, TTSCacheEntry] = {}
         self.cache_index_file = DATA_DIR / 'tts_cache_index.json'
         self.cache_lock = threading.Lock()
         
         self.emotion_enabled = True
         
-        self._load_model()
+        # Load Silero model (for offline fallback)
+        self._load_silero_model()
         self._load_cache_index()
         
-        logger.info(f"TTS Engine initialized (cache={self.cache_enabled}, streaming={self.streaming_enabled})")
+        logger.info(
+            f"TTS Engine initialized "
+            f"(primary={self._current_engine}, "
+            f"fallback={TTS_FALLBACK_ENGINE}, "
+            f"auto_fallback={self._auto_fallback}, "
+            f"cache={self.cache_enabled})"
+        )
     
-    def _load_model(self):
-        """Load Silero TTS model"""
+    def _load_silero_model(self):
+        """Load Silero TTS model for offline fallback"""
         try:
             model_url = 'https://models.silero.ai/models/tts/ru/v3_1_ru.pt'
             
@@ -106,13 +126,10 @@ class TTSEngine:
             self.model = torch.package.PackageImporter(model_path).load_pickle("tts_models", "model")
             self.model.to(torch.device('cpu'))
             
-            # Default speaker
-            self.speaker = 'xenia'  # Female Russian voice
-            
-            logger.info("Silero TTS model loaded")
+            logger.info("Silero TTS model loaded (offline fallback ready)")
             
         except Exception as e:
-            logger.error(f"Failed to load TTS model: {e}")
+            logger.error(f"Failed to load Silero TTS model: {e}")
             self.model = None
     
     def _load_cache_index(self):
@@ -147,10 +164,6 @@ class TTSEngine:
         """Get hash of text for caching"""
         return hashlib.md5(text.encode('utf-8')).hexdigest()
     
-    def _get_cache_path(self, text_hash: str) -> Path:
-        """Get cache file path for text hash"""
-        return self.cache_dir / f"{text_hash}.wav"
-    
     def _check_cache(self, text: str) -> Optional[str]:
         """Check if text is in cache"""
         if not self.cache_enabled:
@@ -164,17 +177,37 @@ class TTSEngine:
                 
                 # Check if file still exists
                 if Path(entry.file_path).exists():
-                    # Update access stats
-                    entry.access_count += 1
-                    entry.last_accessed = datetime.now()
-                    
-                    logger.debug(f"Cache hit for: {text[:30]}...")
-                    return entry.file_path
+                    # Check if file is 16-bit compatible
+                    if self._is_valid_wav_format(entry.file_path):
+                        # Update access stats
+                        entry.access_count += 1
+                        entry.last_accessed = datetime.now()
+                        
+                        logger.debug(f"Cache hit for: {text[:30]}...")
+                        return entry.file_path
+                    else:
+                        # File has wrong format, remove and regenerate
+                        logger.info(f"Cache file has wrong format, will regenerate: {text[:30]}...")
+                        try:
+                            Path(entry.file_path).unlink(missing_ok=True)
+                        except:
+                            pass
+                        del self.cache[text_hash]
                 else:
                     # File deleted, remove from cache
                     del self.cache[text_hash]
         
         return None
+    
+    def _is_valid_wav_format(self, filepath: str) -> bool:
+        """Check if WAV file is 16-bit format compatible with PyAudio"""
+        try:
+            import wave
+            with wave.open(filepath, 'rb') as wf:
+                sample_width = wf.getsampwidth()
+                return sample_width == 2  # 16-bit = 2 bytes
+        except Exception:
+            return False
     
     def _add_to_cache(self, text: str, file_path: str):
         """Add audio file to cache"""
@@ -212,15 +245,57 @@ class TTSEngine:
         marker = emotion_markers.get(emotion, emotion_markers['neutral'])
         return f"{marker}{text}</prosody></speak>"
     
-    async def speak(self, text: str, user_id: int = 0, 
-                   emotion: str = 'neutral') -> Optional[str]:
+    def get_current_engine(self) -> str:
+        """Get current TTS engine name"""
+        return self._current_engine
+    
+    def switch_engine(self) -> str:
         """
-        Generate speech from text
+        Switch between Edge and Silero TTS engines.
+        Returns the new engine name.
+        """
+        if self._current_engine == 'edge':
+            self._current_engine = 'silero'
+            logger.info("Switched to Silero TTS engine")
+        else:
+            self._current_engine = 'edge'
+            logger.info("Switched to Edge TTS engine")
         
-        Returns path to audio file
+        return self._current_engine
+    
+    def set_engine(self, engine: str) -> bool:
         """
+        Set specific TTS engine.
+        Returns True if successful.
+        """
+        if engine not in ['edge', 'silero']:
+            return False
+        
+        # Check if Silero is available when trying to switch to it
+        if engine == 'silero' and not self.model:
+            logger.warning("Cannot switch to Silero: model not loaded")
+            return False
+        
+        self._current_engine = engine
+        logger.info(f"TTS engine set to: {engine}")
+        return True
+    
+    async def _speak_edge(self, text: str, emotion: str = 'neutral') -> Optional[str]:
+        """Generate speech using Edge TTS"""
+        try:
+            from tts.edge_tts_engine import EdgeTTSEngine
+            
+            edge_engine = EdgeTTSEngine()
+            return await edge_engine.speak(text, emotion=emotion)
+            
+        except Exception as e:
+            logger.error(f"Edge TTS error: {e}")
+            return None
+    
+    async def _speak_silero(self, text: str, emotion: str = 'neutral') -> Optional[str]:
+        """Generate speech using Silero TTS"""
         if not self.model:
-            logger.error("TTS model not loaded")
+            logger.error("Silero TTS model not loaded")
             return None
         
         # Check cache first
@@ -241,11 +316,34 @@ class TTSEngine:
             return audio_path
             
         except Exception as e:
-            logger.error(f"TTS generation error: {e}")
+            logger.error(f"Silero TTS generation error: {e}")
             return None
     
+    async def speak(self, text: str, user_id: int = 0, 
+                   emotion: str = 'neutral') -> Optional[str]:
+        """
+        Generate speech from text using current engine.
+        
+        Automatically falls back to Silero if Edge fails and auto_fallback is enabled.
+        
+        Returns path to audio file
+        """
+        # Try current engine
+        if self._current_engine == 'edge':
+            audio_path = await self._speak_edge(text, emotion)
+            
+            # If Edge failed and auto fallback is enabled, try Silero
+            if audio_path is None and self._auto_fallback:
+                logger.info("Edge TTS failed, falling back to Silero...")
+                audio_path = await self._speak_silero(text, emotion)
+        else:
+            # Using Silero
+            audio_path = await self._speak_silero(text, emotion)
+        
+        return audio_path
+    
     def _generate_speech_sync(self, text: str, emotion: str) -> Optional[str]:
-        """Synchronous speech generation"""
+        """Synchronous speech generation for Silero"""
         try:
             # Apply emotion
             text_with_emotion = self._apply_emotion(text, emotion)
@@ -257,9 +355,13 @@ class TTSEngine:
                 sample_rate=self.sample_rate
             )
             
+            # Convert to 16-bit for PyAudio compatibility
+            audio_16bit = (audio * 32767).clamp(-32768, 32767).to(torch.int16)
+            
             # Save to temp file
             with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
-                torchaudio.save(f.name, audio.unsqueeze(0), self.sample_rate)
+                torchaudio.save(f.name, audio_16bit.unsqueeze(0), self.sample_rate, 
+                               encoding='PCM_S', bits_per_sample=16)
                 return f.name
             
         except Exception as e:
@@ -268,13 +370,31 @@ class TTSEngine:
     
     async def speak_streaming(self, text: str, emotion: str = 'neutral') -> AsyncGenerator[bytes, None]:
         """
-        Stream audio chunks as they are generated
+        Stream audio chunks as they are generated.
         
-        Yields audio chunks for real-time playback
+        Yields audio chunks for real-time playback.
+        Falls back to Silero if Edge is unavailable.
         """
+        if self._current_engine == 'edge':
+            try:
+                from tts.edge_tts_engine import EdgeTTSEngine
+                
+                edge_engine = EdgeTTSEngine()
+                if edge_engine.is_available():
+                    # Edge streaming not supported, use non-streaming
+                    audio_path = await self._speak_edge(text, emotion)
+                    if audio_path:
+                        async with aiofiles.open(audio_path, 'rb') as f:
+                            while chunk := await f.read(self.chunk_size):
+                                yield chunk
+                    return
+            except Exception as e:
+                logger.error(f"Edge streaming error: {e}")
+        
+        # Fall back to Silero streaming
         if not self.model or not self.streaming_enabled:
             # Fall back to non-streaming
-            audio_path = await self.speak(text, emotion=emotion)
+            audio_path = await self._speak_silero(text, emotion=emotion)
             if audio_path:
                 async with aiofiles.open(audio_path, 'rb') as f:
                     while chunk := await f.read(self.chunk_size):
@@ -339,8 +459,12 @@ class TTSEngine:
         """Convert audio tensor to bytes"""
         import io
         
+        # Convert to 16-bit for PyAudio compatibility
+        audio_16bit = (tensor * 32767).clamp(-32768, 32767).to(torch.int16)
+        
         buffer = io.BytesIO()
-        torchaudio.save(buffer, tensor.unsqueeze(0), self.sample_rate, format='wav')
+        torchaudio.save(buffer, audio_16bit.unsqueeze(0), self.sample_rate, 
+                       format='wav', encoding='PCM_S', bits_per_sample=16)
         buffer.seek(0)
         return buffer.read()
     
@@ -420,3 +544,18 @@ class TTSEngine:
             if to_remove:
                 self._save_cache_index()
                 logger.info(f"Cleaned up {len(to_remove)} old cache entries")
+
+
+# Глобальный экземпляр TTS движка
+_shared_tts_engine: Optional[TTSEngine] = None
+
+
+def get_tts_engine() -> TTSEngine:
+    """
+    Получить глобальный экземпляр TTS движка.
+    Создаёт новый экземпляр при первом вызове.
+    """
+    global _shared_tts_engine
+    if _shared_tts_engine is None:
+        _shared_tts_engine = TTSEngine()
+    return _shared_tts_engine

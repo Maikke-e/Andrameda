@@ -25,7 +25,7 @@ for dir_path in [CACHE_DIR, DATA_DIR, LOGS_DIR, SCREENSHOT_DIR]:
 # --- Assistant Info ---
 VA_NAME = 'Андромеда'
 VA_VER = "3.0"
-VA_ALIAS = ('андра', 'андрамеда', 'андрюшка')
+VA_ALIAS = ('андра', 'андрамеда', 'андрамедка')
 
 # --- Trigger Words ---
 VA_TBR = (
@@ -57,9 +57,22 @@ TTS_CACHE_DIR = Path(os.getenv('TTS_CACHE_DIR', 'cache/tts'))
 TTS_STREAMING_ENABLED = os.getenv('TTS_STREAMING_ENABLED', 'true').lower() == 'true'
 TTS_STREAMING_CHUNK_SIZE = 1024
 
+# --- TTS Engine Settings ---
+TTS_PRIMARY_ENGINE = os.getenv('TTS_PRIMARY_ENGINE', 'edge')  # 'edge' or 'silero'
+TTS_FALLBACK_ENGINE = os.getenv('TTS_FALLBACK_ENGINE', 'silero')
+TTS_EDGE_VOICE = os.getenv('TTS_EDGE_VOICE', 'ru-RU-DmitryNeural')  # or 'ru-RU-SvetlanaNeural'
+TTS_SILERO_SPEAKER = os.getenv('TTS_SILERO_SPEAKER', 'xenia')
+TTS_AUTO_FALLBACK = os.getenv('TTS_AUTO_FALLBACK', 'true').lower() == 'true'
+
 # --- Context Settings ---
 CONTEXT_MAX_COMMANDS = int(os.getenv('CONTEXT_MAX_COMMANDS', '10'))
 CONTEXT_TTL = int(os.getenv('CONTEXT_TTL', '30'))  # minutes
+
+# --- Memory Management Settings ---
+CACHE_TTL_MINUTES = int(os.getenv('CACHE_TTL_MINUTES', '10'))  # minutes for hot cache
+PERMANENT_MEMORY_DB = DATA_DIR / 'permanent_memory.json'
+CACHE_MEMORY_DB = DATA_DIR / 'cache_memory.json'
+LEARNING_ENABLED = os.getenv('LEARNING_ENABLED', 'true').lower() == 'true'
 
 # --- Browser Settings ---
 BROWSER_TYPE = os.getenv('BROWSER_TYPE', 'yandex')
@@ -91,3 +104,9 @@ GROQ_MAX_TOKENS = 1024
 
 # --- Timing Analysis ---
 TIMING_LOG_FILE = DATA_DIR / 'timing_analysis.json'
+
+# --- Assistant Control Settings ---
+ASSISTANT_AUTO_SHUTDOWN_INTERVAL = int(os.getenv('ASSISTANT_AUTO_SHUTDOWN_INTERVAL', '600'))  # 10 minutes in seconds
+ASSISTANT_SECRET_CODE = os.getenv('ASSISTANT_SECRET_CODE', 'андромеда разбудись')
+ASSISTANT_SECRET_PHRASE = os.getenv('ASSISTANT_SECRET_PHRASE', 'включись')
+ASSISTANT_SECRET_CODE_ENABLED = os.getenv('ASSISTANT_SECRET_CODE_ENABLED', 'true').lower() == 'true'

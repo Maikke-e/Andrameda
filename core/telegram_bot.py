@@ -1,4 +1,4 @@
-# ============================================
+﻿# ============================================
 # Andromeda Telegram Bot - aiogram 3
 # ============================================
 
@@ -26,12 +26,15 @@ from config import (
     VA_NAME,
     LOG_LEVEL,
     LOG_FILE,
-    SCREENSHOT_DIR
+    ASSISTANT_SECRET_CODE,
+    ASSISTANT_SECRET_PHRASE,
+    ASSISTANT_SECRET_CODE_ENABLED
 )
 from core.voice_processor import VoiceProcessor
 from core.command_router import CommandRouter
 from core.context_manager import ContextManager
 from core.timing_analyzer import TimingAnalyzer
+from core.assistant_controller import get_assistant_controller
 from tts.tts_engine import TTSEngine
 from browser.yandex_controller import YandexBrowserController
 from windows.window_manager import WindowManager
@@ -186,7 +189,7 @@ class AndromedaTelegramBot:
             response += detail_info
         
         return response
-
+    
     def _generate_detailed_response(self, status: Dict[str, Any]) -> str:
         """Generate detailed system status response"""
         cpu_percent = status['cpu_percent']
@@ -195,23 +198,25 @@ class AndromedaTelegramBot:
         memory_total_gb = status['memory_total_gb']
         num_processes = status['num_processes']
         cpu_temp = status['cpu_temp']
-
+        
         # Build detailed response
         response = (
             f"<b>📊 Подробный статус системы {VA_NAME}</b>\n\n"
             f"🖥️ CPU: <code>{cpu_percent}%</code>"
         )
-
+        
         if cpu_temp > 0:
             response += f" (температура: {cpu_temp}°C)"
-
+        
         response += (
             f"\n💾 RAM: <code>{memory_percent}%</code> "
             f"({memory_used_gb}GB / {memory_total_gb}GB)\n"
         )
-
+        
         response += (
             f"⚙️ Процессов: <code>{num_processes}</code>\n"
+            f"🔊 Текущий движок TTS: "
+            f"<code>{self.tts_engine.get_current_engine()}</code>\n"
             f"💾 Использование кэша TTS: "
             f"<code>{'Вкл' if self.tts_engine.cache_enabled else 'Выкл'}</code>\n"
             f"😊 Эмоциональный движок: "
@@ -219,7 +224,7 @@ class AndromedaTelegramBot:
             f"📝 Контекст диалога: "
             f"<code>активен</code> команд\n"
         )
-
+        
         # Add load assessment
         if cpu_percent > 90 or memory_percent > 95:
             response += "\n🚨 <b>Нагрузка: КРИТИЧЕСКАЯ</b>\n"
@@ -233,7 +238,7 @@ class AndromedaTelegramBot:
         else:
             response += "\n✅ <b>Нагрузка: НИЗКАЯ</b>\n"
             response += "Система работает в оптимальном режиме"
-
+        
         return response
     
     def _register_handlers(self):
@@ -288,16 +293,22 @@ class AndromedaTelegramBot:
                 "• <code>отмени напоминание [id]</code>\n\n"
                 
                 "<b>📊 Система:</b>\n"
-                "• <code>/status</code> - статус системы\n"
-                "• <code>/screenshot</code> - скриншот экрана\n"
-                "• <code>/context</code> - показать контекст\n"
-                "• <code>/timing</code> - анализ времени ответа\n\n"
+                "• <code>выключи компьютер</code> - выключить ПК\n"
+                "• <code>перезагрузи компьютер</code> - перезагрузка\n"
+                "• <code>гибернируй компьютер</code> - гибернация\n"
+                "• <code>переведи в спящий режим</code> - сон\n"
+                "• <code>заблокируй компьютер</code> - блокировка\n"
+                "• <code>выключи монитор</code> - выключить дисплей\n"
+                "• <code>скриншот</code> - снимок экрана\n\n"
                 
                 "<b>📄 Файлы:</b>\n"
                 "• <code>создай файл [имя]</code> - создать текстовый файл\n"
                 "• <code>запиши в файл [имя] текст [содержимое]</code> - записать текст в файл\n"
                 "• <code>отредактируй файл [имя]</code> - открыть файл для редактирования\n"
-                "• <code>удали файл [имя]</code> - удалить файл с рабочего стола"
+                "• <code>удали файл [имя]</code> - удалить файл с рабочего стола\n\n"
+                
+                "<b>🔊 TTS:</b>\n"
+                "• <code>смени движок tts</code> - переключить между Edge и Silero"
             )
             await message.answer(help_text)
         
@@ -306,19 +317,20 @@ class AndromedaTelegramBot:
         async def cmd_status(message: Message):
             if not self._check_access(message):
                 return
-
+            
             status = self._get_system_status()
-
+            
             cpu = status['cpu_percent']
             memory_percent = status['memory_percent']
             memory_used_gb = status['memory_used_gb']
             memory_total_gb = status['memory_total_gb']
-
+            
             status_text = (
                 f"<b>📊 Статус системы {VA_NAME}</b>\n\n"
                 f"🖥️ CPU: <code>{cpu}%</code>\n"
                 f"💾 RAM: <code>{memory_percent}%</code> ({memory_used_gb}GB / {memory_total_gb}GB)\n"
                 f"📝 Контекст: <code>{len(self.context_manager.get_context(message.from_user.id))} команд</code>\n"
+                f"🔊 TTS: <code>{self.tts_engine.get_current_engine()}</code>\n"
                 f"🔊 TTS Cache: <code>{'Вкл' if self.tts_engine.cache_enabled else 'Выкл'}</code>\n"
                 f"😊 Эмоции: <code>{'Вкл' if self.tts_engine.emotion_enabled else 'Выкл'}</code>"
             )
@@ -363,33 +375,6 @@ class AndromedaTelegramBot:
             )
             await message.answer(timing_text)
         
-        # Screenshot command
-        @self.dp.message(Command("screenshot"))
-        async def cmd_screenshot(message: Message):
-            if not self._check_access(message):
-                return
-
-            try:
-                import pyautogui
-
-                screenshot = pyautogui.screenshot()
-
-                # Generate filename with timestamp
-                timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
-                filename = f'screenshot_{timestamp}.png'
-                filepath = SCREENSHOT_DIR / filename
-
-                # Save screenshot to the dedicated folder
-                screenshot.save(filepath)
-
-                # Send to Telegram
-                photo = FSInputFile(filepath)
-                await message.answer_photo(photo, caption="📸 Скриншот экрана")
-
-            except Exception as e:
-                logger.error(f"Screenshot error: {e}")
-                await message.answer(f"❌ Ошибка: {e}")
-        
         # Text message handler
         @self.dp.message(F.text)
         async def handle_text(message: Message):
@@ -397,6 +382,21 @@ class AndromedaTelegramBot:
                 return
             
             text = message.text.lower().strip()
+            controller = get_assistant_controller()
+            
+            # Если помощник деактивирован, проверяем секретный код
+            if controller.is_deactivated() and ASSISTANT_SECRET_CODE_ENABLED:
+                if controller.check_secret_activation(text):
+                    result = controller.activate(secret_code=text)
+                    if result['success']:
+                        await message.answer(f"✅ {result['message']}")
+                        return
+                else:
+                    await message.answer(
+                        f"🔒 Помощник деактивирован. "
+                        f"Для активации используйте секретный код: \"{ASSISTANT_SECRET_CODE}\""
+                    )
+                    return
             
             # Check for mood/status phrases
             mood_phrases = [
@@ -405,24 +405,12 @@ class AndromedaTelegramBot:
                 'как поживаешь', 'как ты поживаешь', 'как у тебя дела'
             ]
             
-            # Check for detail request phrases
-            detail_phrases = ['подробнее', 'детали', 'подробности', 'detail', 'details']
-            
-            # Check if any mood phrase is in the text
             is_mood_query = any(phrase in text for phrase in mood_phrases)
-            is_detail_request = any(phrase in text for phrase in detail_phrases)
             
             if is_mood_query:
-                # Get system status and generate mood response
                 status = self._get_system_status()
                 mood_response = self._generate_mood_response(status)
                 await message.answer(mood_response)
-                return
-            elif is_detail_request:
-                # Get system status and generate detailed response
-                status = self._get_system_status()
-                detailed_response = self._generate_detailed_response(status)
-                await message.answer(detailed_response)
                 return
             
             await self._process_command(message, message.text)
@@ -480,21 +468,32 @@ class AndromedaTelegramBot:
         # Add user command to context
         self.context_manager.add_command(user_id, text)
         
-        # Get context for processing
-        context = self.context_manager.get_context(user_id)
+        # Get enhanced context for LLM processing (includes memory and continuation detection)
+        context = self.context_manager.get_context_for_llm(user_id, text)
         
         # Route command
         response, action_type = await self.command_router.route(
             text=text,
             context=context,
             user_id=user_id,
-            reminder_system=self.reminder_system
+            reminder_system=self.reminder_system,
+            tts_engine=self.tts_engine,
+            context_manager=self.context_manager
         )
         
         self.timing_analyzer.record_llm(user_id)
         
-        # Send text response
-        await message.answer(response)
+        # Handle screenshot special case - send photo instead of text
+        if action_type == 'screenshot':
+            try:
+                photo = FSInputFile(response)
+                await message.answer_photo(photo, caption="📸 Скриншот экрана")
+            except Exception as e:
+                logger.error(f"Screenshot send error: {e}")
+                await message.answer(f"📸 Скриншот сохранён: {response}")
+        else:
+            # Send text response
+            await message.answer(response)
         
         # Add assistant response to context
         self.context_manager.add_assistant_response(

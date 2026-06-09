@@ -39,6 +39,7 @@ from core.command_router import CommandRouter
 from core.context_manager import ContextManager
 from core.timing_analyzer import TimingAnalyzer
 from core.audio_player import AudioPlayer
+from core.assistant_controller import get_assistant_controller
 from tts.tts_engine import TTSEngine
 from reminders.reminder_system import ReminderSystem
 
@@ -227,6 +228,35 @@ class LocalVoiceListener:
     
     def _process_idle(self, data: bytes, recognizer):
         """Process audio in IDLE state — look for wake word"""
+        # Get assistant controller
+        controller = get_assistant_controller()
+        
+        # Если помощник деактивирован, проверяем только секретный код
+        if controller.is_deactivated():
+            # Feed audio to Vosk
+            if recognizer.AcceptWaveform(data):
+                result = json.loads(recognizer.Result())
+                text = result.get('text', '').lower().strip()
+                
+                if text:
+                    logger.debug(f"Heard (deactivated): {text}")
+                    
+                    # Check for secret activation code
+                    if controller.check_secret_activation(text):
+                        logger.info(f"🔓 Secret activation code detected: '{text}'")
+                        self._on_secret_activation_detected(text, recognizer)
+            else:
+                # Check partial results too for faster detection
+                partial = json.loads(recognizer.PartialResult())
+                partial_text = partial.get('partial', '').lower().strip()
+                
+                if partial_text and controller.check_secret_activation(partial_text):
+                    logger.info(f"🔓 Secret activation code detected (partial): '{partial_text}'")
+                    # Reset recognizer to clear the buffer
+                    recognizer.Reset()
+                    self._on_secret_activation_detected(partial_text, recognizer)
+            return
+        
         # Feed audio to Vosk
         if recognizer.AcceptWaveform(data):
             result = json.loads(recognizer.Result())
@@ -301,6 +331,26 @@ class LocalVoiceListener:
         else:
             logger.info("No command detected after wake word")
             self.state = ListenerState.IDLE
+    
+    def _on_secret_activation_detected(self, secret_text: str, recognizer):
+        """Handle secret activation code detection when assistant is deactivated"""
+        controller = get_assistant_controller()
+        
+        # Активируем помощника
+        result = controller.activate(secret_code=secret_text)
+        
+        if result['success']:
+            logger.info(f"Assistant activated via secret code: '{secret_text}'")
+            
+            # Проигрываем звук активации
+            if ACTIVATION_SOUND:
+                self.audio_player.play_beep(frequency=800, duration=0.15)
+                time.sleep(0.2)
+            
+            # Говорим приветствие
+            self._speak_response("✅ Помощник активирован! Чем могу помочь?")
+        else:
+            logger.warning(f"Secret activation failed: {result['message']}")
     
     def _record_command(self) -> Optional[str]:
         """
@@ -399,7 +449,8 @@ class LocalVoiceListener:
                     text=text,
                     context=context,
                     user_id=self.LOCAL_USER_ID,
-                    reminder_system=self.reminder_system
+                    reminder_system=self.reminder_system,
+                    tts_engine=self.tts_engine
                 )
             )
             

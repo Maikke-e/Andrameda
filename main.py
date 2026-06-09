@@ -21,6 +21,7 @@ else:
 
 from config import LOG_LEVEL, LOG_FILE, VA_NAME, VA_VER, LOCAL_VOICE_ENABLED
 from core.telegram_bot import AndromedaTelegramBot
+from core.assistant_controller import get_assistant_controller
 
 def setup_logging():
     log_format = '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
@@ -45,6 +46,7 @@ class AndromedaApp:
     def __init__(self):
         self.telegram_bot: AndromedaTelegramBot = None
         self.voice_listener = None
+        self.assistant_controller = get_assistant_controller()
         self.running = False
         
         # Setup signal handlers
