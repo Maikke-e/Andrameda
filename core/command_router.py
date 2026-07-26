@@ -310,7 +310,7 @@ class CommandRouter:
             messages.extend(recent_context)
 
         # Добавляем текущий текст (если он не в контексте)
-        if not messages[-1]["content"] == text:
+        if messages[-1].get("content") != text:
              messages.append({"role": "user", "content": text})
 
         try:
