@@ -16,11 +16,11 @@ DATA_DIR = BASE_DIR / 'data'
 LOGS_DIR = BASE_DIR / 'logs'
 
 # --- Screenshot Settings ---
-SCREENSHOT_DIR = Path(os.getenv('SCREENSHOT_DIR', r'C:\Users\Andra\Pictures\Andra_Screenshots'))
+SCREENSHOT_DIR = Path(os.getenv('SCREENSHOT_DIR', str(BASE_DIR / 'screenshots')))
 
 # Create directories
 for dir_path in [CACHE_DIR, DATA_DIR, LOGS_DIR, SCREENSHOT_DIR]:
-    dir_path.mkdir(exist_ok=True)
+    dir_path.mkdir(parents=True, exist_ok=True)
 
 # --- Assistant Info ---
 VA_NAME = 'Андромеда'
@@ -58,11 +58,10 @@ TTS_STREAMING_ENABLED = os.getenv('TTS_STREAMING_ENABLED', 'true').lower() == 't
 TTS_STREAMING_CHUNK_SIZE = 1024
 
 # --- TTS Engine Settings ---
-TTS_PRIMARY_ENGINE = os.getenv('TTS_PRIMARY_ENGINE', 'edge')  # 'edge' or 'silero'
+TTS_PRIMARY_ENGINE = os.getenv('TTS_PRIMARY_ENGINE', 'silero')
 TTS_FALLBACK_ENGINE = os.getenv('TTS_FALLBACK_ENGINE', 'silero')
-TTS_EDGE_VOICE = os.getenv('TTS_EDGE_VOICE', 'ru-RU-DmitryNeural')  # or 'ru-RU-SvetlanaNeural'
 TTS_SILERO_SPEAKER = os.getenv('TTS_SILERO_SPEAKER', 'xenia')
-TTS_AUTO_FALLBACK = os.getenv('TTS_AUTO_FALLBACK', 'true').lower() == 'true'
+TTS_AUTO_FALLBACK = False
 
 # --- Context Settings ---
 CONTEXT_MAX_COMMANDS = int(os.getenv('CONTEXT_MAX_COMMANDS', '10'))

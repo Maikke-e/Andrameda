@@ -57,13 +57,13 @@ class CommandRouter:
             # System commands
             'system_status': self._handle_system_status,
             'system_volume': self._handle_system_volume,
-            'monitor_off': self._handle_monitor_off,
+            'system_monitor_off': self._handle_monitor_off,
             'system_shutdown': self._handle_system_shutdown,
             'system_restart': self._handle_system_restart,
             'system_hibernate': self._handle_system_hibernate,
             'system_sleep': self._handle_system_sleep,
             'system_lock': self._handle_system_lock,
-            'screenshot': self._handle_screenshot,
+            'system_screenshot': self._handle_screenshot,
             
             # Assistant control commands
             'assistant_deactivate': self._handle_assistant_deactivate,
@@ -86,19 +86,256 @@ class CommandRouter:
             'crypto_prices': self._handle_crypto_prices,
         }
     
+
+    def _get_tools(self) -> List[Dict]:
+        return [
+            {
+                "type": "function",
+                "function": {
+                    "name": "browser_action",
+                    "description": "Управление Яндекс браузером",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "action": {
+                                "type": "string",
+                                "enum": ["open", "close_tab", "switch_tab", "read_news", "save_article", "launch_or_focus"],
+                                "description": "Действие с браузером"
+                            },
+                            "target": {
+                                "type": "string",
+                                "description": "Название сайта (яндекс, youtube, вк) или вкладки"
+                            }
+                        },
+                        "required": ["action"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "window_action",
+                    "description": "Управление окнами Windows",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "action": {
+                                "type": "string",
+                                "enum": ["switch", "minimize", "maximize", "snap_left", "snap_right", "fullscreen"],
+                                "description": "Действие с окном"
+                            },
+                            "window_name": {
+                                "type": "string",
+                                "description": "Название окна"
+                            }
+                        },
+                        "required": ["action", "window_name"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "reminder_action",
+                    "description": "Управление напоминаниями, будильниками и таймерами",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "action": {
+                                "type": "string",
+                                "enum": ["set", "timer", "alarm", "list", "cancel"],
+                                "description": "Тип действия"
+                            },
+                            "time_value": {
+                                "type": "integer",
+                                "description": "Значение времени (для таймеров/напоминаний) или ID напоминания"
+                            },
+                            "time_unit": {
+                                "type": "string",
+                                "enum": ["minutes", "hours", "seconds"],
+                                "description": "Единица измерения времени"
+                            },
+                            "hour": {
+                                "type": "integer",
+                                "description": "Час для будильника (0-23)"
+                            },
+                            "minute": {
+                                "type": "integer",
+                                "description": "Минута для будильника (0-59)"
+                            },
+                            "message": {
+                                "type": "string",
+                                "description": "Текст напоминания"
+                            }
+                        },
+                        "required": ["action"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "system_action",
+                    "description": "Управление системой Windows",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "action": {
+                                "type": "string",
+                                "enum": ["status", "volume", "monitor_off", "shutdown", "restart", "hibernate", "sleep", "lock", "screenshot"],
+                                "description": "Действие с системой"
+                            },
+                            "volume_level": {
+                                "type": "string",
+                                "description": "Уровень громкости (0-100) или 'on', 'off', 'up', 'down'"
+                            }
+                        },
+                        "required": ["action"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "assistant_action",
+                    "description": "Управление самим голосовым помощником",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "action": {
+                                "type": "string",
+                                "enum": ["deactivate", "activate", "status", "auto_shutdown"],
+                                "description": "Действие с помощником"
+                            },
+                            "time_value": {
+                                "type": "integer",
+                                "description": "Время до автовыключения"
+                            },
+                            "time_unit": {
+                                "type": "string",
+                                "enum": ["minutes", "hours", "seconds"],
+                                "description": "Единица измерения времени"
+                            }
+                        },
+                        "required": ["action"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "file_action",
+                    "description": "Управление текстовыми файлами на рабочем столе",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "action": {
+                                "type": "string",
+                                "enum": ["create", "edit", "delete", "write"],
+                                "description": "Действие с файлом"
+                            },
+                            "filename": {
+                                "type": "string",
+                                "description": "Имя файла без расширения"
+                            },
+                            "content": {
+                                "type": "string",
+                                "description": "Текст для записи"
+                            }
+                        },
+                        "required": ["action", "filename"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "tts_action",
+                    "description": "Смена движка TTS",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "action": {
+                                "type": "string",
+                                "enum": ["switch"],
+                                "description": "Переключить движок TTS"
+                            }
+                        },
+                        "required": ["action"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "info_action",
+                    "description": "Получение информации (погода, валюты, криптовалюты)",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "action": {
+                                "type": "string",
+                                "enum": ["weather", "exchange_rates", "crypto_prices"],
+                                "description": "Тип запрашиваемой информации"
+                            },
+                            "city": {
+                                "type": "string",
+                                "description": "Город для прогноза погоды"
+                            }
+                        },
+                        "required": ["action"]
+                    }
+                }
+            }
+        ]
     async def route(self, text: str, context: List[Dict], user_id: int,
                     reminder_system=None, tts_engine=None, context_manager=None) -> Tuple[str, str]:
         """
-        Route command to appropriate handler
+        Route command to appropriate handler using LLM function calling
         Returns: (response_text, action_type)
         """
         text_lower = text.lower().strip()
         
-        # Try pattern matching first
-        command_type, params = self._parse_command(text_lower)
-        
-        if command_type and command_type in self.handlers:
-            try:
+        # Build messages for LLM
+        messages = [
+            {"role": "system", "content": f"Ты голосовой ассистент {VA_NAME}. Текущее время: {datetime.now().strftime('%H:%M')}. "
+                                          f"Определи намерение пользователя и вызови соответствующую функцию, если запрос является командой. "
+                                          f"Если это обычный разговор, отвечай как обычно."},
+        ]
+
+        # Добавляем контекст (опционально ограничиваем для вызова функций)
+        if len(context) > 0:
+            # Оставим только последние несколько сообщений для понимания
+            recent_context = context[-3:]
+            messages.extend(recent_context)
+
+        # Добавляем текущий текст (если он не в контексте)
+        if messages[-1].get("content") != text:
+             messages.append({"role": "user", "content": text})
+
+        try:
+            response = await self.groq.chat.completions.create(
+                model=GROQ_MODEL,
+                messages=messages,
+                tools=self._get_tools(),
+                tool_choice="auto",
+                temperature=0.1,  # Низкая температура для функций
+                max_tokens=GROQ_MAX_TOKENS
+            )
+
+            message = response.choices[0].message
+
+            if message.tool_calls:
+                tool_call = message.tool_calls[0]
+                function_name = tool_call.function.name
+                import json
+                try:
+                    function_args = json.loads(tool_call.function.arguments)
+                except Exception:
+                    function_args = {}
+
+                logger.info(f"LLM Tool Call: {function_name} with {function_args}")
+
                 # Lazy import to avoid circular dependencies
                 from browser.yandex_controller import YandexBrowserController
                 from windows.window_manager import WindowManager
@@ -106,92 +343,57 @@ class CommandRouter:
                 browser = YandexBrowserController()
                 window_manager = WindowManager()
                 
-                # Use provided reminder_system or create new one (without callback)
                 if reminder_system is None:
                     from reminders.reminder_system import ReminderSystem
                     reminder_system = ReminderSystem()
                 
-                handler = self.handlers[command_type]
-                result = await handler(params, browser, window_manager, reminder_system, user_id, tts_engine)
+                # Map LLM function to our handler
+                action = function_args.get("action")
+                handler_name = f"{function_name}_{action}" if action else function_name
                 
-                # Handler может вернуть строку или кортеж (response, action_type)
-                if isinstance(result, tuple):
-                    return result
-                return result, 'command_executed'
-            except Exception as e:
-                logger.error(f"Handler error: {e}")
-                return f"❌ Ошибка выполнения: {e}", 'error'
-        
-        # Use LLM for general conversation with full context
-        return await self._handle_conversation(text, context, user_id, reminder_system, context_manager)
-    
-    def _parse_command(self, text: str) -> Tuple[Optional[str], Dict]:
-        """Parse command text to determine command type and parameters"""
-        
-        patterns = {
-            # Browser patterns
-            'browser_open': r'(открой|запусти)\s+(яндекс|браузер|youtube|ютуб|вк|vk|гугл|google)',
-            'browser_launch_or_focus': r'(открой|запусти|активируй|переключи)\s+(яндекс\s+браузер|браузер\s+яндекс|яндекс)',
-            'browser_close_tab': r'(закрой|закрыть)\s+(вкладку|вкладки)\s+(с\s+)?(.+)',
-            'browser_switch_tab': r'(переключись|перейди)\s+(на\s+)?вкладку\s+(.+)',
-            'browser_read_news': r'(прочитай|покажи)\s+новости',
-            'browser_save_article': r'(сохрани|добавь)\s+(статью|в закладки)',
-            
-            # Window patterns
-            'window_switch': r'(переключись|перейди)\s+на\s+(.+)',
-            'window_minimize': r'(сверни|минимизируй)\s+(.+)',
-            'window_maximize': r'(разверни|максимизируй)\s+(.+)',
-            'window_snap_left': r'(слева|лево|на лево)\s+(.+)',
-            'window_snap_right': r'(справа|право|на право)\s+(.+)',
-            'window_fullscreen': r'(на весь экран|полный экран)\s+(.+)',
-            
-            # Reminder patterns
-            'reminder_set': r'напомни\s+(через\s+(\d+)\s*(минут|минуту|час|часа|секунд|секунду)\s+)?(.+)',
-            'reminder_timer': r'таймер\s+(на\s+)?(\d+)\s*(минут|минуту|секунд|секунду|час|часа)',
-            'reminder_alarm': r'будильник\s+(на\s+)?(\d{1,2}):(\d{2})',
-            'reminder_list': r'(мои\s+)?напоминания',
-            'reminder_cancel': r'(отмени|удали)\s+напоминание\s+(\d+)',
-            
-            # System patterns
-            'system_status': r'(статус|состояние|как дела)',
-            'system_volume': r'(громкость|звук)\s+(\d+|вкл|выкл|больше|меньше)',
-            'monitor_off': r'выключи\s+монитор',
-            'system_shutdown': r'(выключи|отключи)\s+(компьютер|систему|пк)?',
-            'system_restart': r'(перезагрузи|перезагрузка|restart)\s+(компьютер|систему|пк)',
-            'system_hibernate': r'(гибернируй|гибернация|hibernate)\s*(компьютер|систему|пк)?',
-            'system_sleep': r'(сон|спящий режим|спать|спящим)\s*(компьютер|систему|пк)?',
-            'system_lock': r'(заблокируй|блокировка|lock|узори)\s*(компьютер|систему)?',
-            'screenshot': r'(скриншот|screenshot|снимок|сделай снимок)',
-            
-            # Assistant control patterns
-            'assistant_deactivate': r'(выключи|деактивируй|отключи)\s+(помощника|ассистента|андромеду|себя)',
-            'assistant_activate': r'(включи|активируй|разбуди)\s+(помощника|ассистента|андромеду|себя)',
-            'assistant_status': r'(статус\s+помощника|состояние\s+помощника|как\s+ты|ты\s+активна)',
-            'assistant_auto_shutdown': r'(выключи\s+через|деактивируй\s+через|отключи\s+через)\s+(\d+)\s*(минут|минуту|секунд|секунду|час|часа)',
-            
-            # File patterns
-            'file_create': r'(создай|создать)\s+(файл|текстовый документ)\s+(.+)',
-            'file_edit': r'(отредактируй|измени|обнови)\s+(файл|текстовый документ)\s+(.+)',
-            'file_delete': r'(удали|удалить)\s+(файл|текстовый документ)\s+(.+)',
-            'file_write': r'(запиши|добавь|напиши)\s+(в\s+)?(файл|текстовый документ)\s+(.+?)\s+(с текстом\s+)?(.+)',
-            
-            # TTS control patterns
-            'tts_switch': r'(смени|переключи|переключить)\s+(движок|голос|ттс|speech|speech engine|движок tts|движок speech)',
+                # Special cases matching old mapping
+                if function_name == "browser_action":
+                    handler_name = f"browser_{action}"
+                elif function_name == "window_action":
+                    handler_name = f"window_{action}"
+                elif function_name == "reminder_action":
+                    handler_name = f"reminder_{action}"
+                elif function_name == "system_action":
+                    handler_name = f"system_{action}"
+                elif function_name == "assistant_action":
+                    handler_name = f"assistant_{action}"
+                elif function_name == "file_action":
+                    handler_name = f"file_{action}"
+                elif function_name == "tts_action":
+                    handler_name = f"tts_{action}"
+                elif function_name == "info_action":
+                    handler_name = f"{action}"
 
-            # Info patterns
-            'weather': r'(погода| weather)\s+(в|в\s+городе|городе)?\s*(.+)',
-            'exchange_rates': r'(курс\s+валют|курсы\s+валют|какой\s+курс\s+доллара|курс\s+доллара|курс\s+евро|курс\s+рубля)',
-            'crypto_prices': r'(криптовалюта|крипта|bitcoin|btc|ethereum|eth|solana|sol|bnb|xrp|ada|doge|dogecoin|курс\s+биткоина|курс\s+эфириума|курс\s+bnb|курс\s+xrp|курс\s+solana|биткоин|эфириум|бнд|рипл|солана|доге)',
-        }
-        
-        for command_type, pattern in patterns.items():
-            match = re.search(pattern, text)
-            if match:
-                params = {'full_match': match.group(0), 'groups': match.groups()}
-                return command_type, params
-        
-        return None, {}
-    
+                if handler_name in self.handlers:
+                    handler = self.handlers[handler_name]
+                    # We pass the raw kwargs to the handler, so we need to update handlers!
+                    result = await handler(function_args, browser, window_manager, reminder_system, user_id, tts_engine)
+
+                    if isinstance(result, tuple):
+                        return result
+                    return result, 'command_executed'
+                else:
+                    logger.warning(f"Handler not found for: {handler_name}")
+                    return f"Извините, я поняла, что нужно сделать ({handler_name}), но эта функция еще не готова.", 'error'
+            else:
+                # Если LLM не вызвала функцию, значит это разговор
+                return await self._handle_conversation(text, context, user_id, reminder_system, context_manager)
+
+        except Exception as e:
+            import groq
+            if isinstance(e, groq.PermissionDeniedError) or (hasattr(e, 'status_code') and e.status_code == 403):
+                logger.error(f"Groq API Error 403 (Permission Denied): {e}")
+                return "❌ Доступ к нейросети заблокирован (Ошибка 403). Пожалуйста, включите VPN или настройте прокси.", 'error'
+
+            logger.error(f"Routing/LLM error: {e}", exc_info=True)
+            # Fallback to general conversation if tool calling fails
+            return await self._handle_conversation(text, context, user_id, reminder_system, context_manager)
+
     async def _handle_conversation(self, text: str, context: List[Dict],
                                     user_id: int, reminder_system=None, context_manager=None) -> Tuple[str, str]:
         """Handle general conversation with LLM using full conversation history and memory"""
@@ -258,6 +460,11 @@ class CommandRouter:
             return answer, 'conversation'
             
         except Exception as e:
+            import groq
+            if isinstance(e, groq.PermissionDeniedError) or (hasattr(e, 'status_code') and e.status_code == 403):
+                logger.error(f"Groq API Error 403 (Permission Denied): {e}")
+                return "❌ Доступ к нейросети заблокирован (Ошибка 403). Пожалуйста, включите VPN или настройте прокси.", 'error'
+
             logger.error(f"LLM error: {e}")
             return f"Извини, не могу сейчас ответить. Ошибка: {e}", 'error'
     
@@ -286,7 +493,7 @@ class CommandRouter:
     # ============== Browser Handlers ==============
     
     async def _handle_browser_open(self, params, browser, wm, rs, user_id, tts_engine=None):
-        target = params['groups'][-1] if params['groups'] else 'yandex'
+        target = params.get('target', 'yandex')
 
         urls = {
             'яндекс': 'https://ya.ru',
@@ -326,7 +533,7 @@ class CommandRouter:
         return f"❌ {result['message']}"
     
     async def _handle_browser_close_tab(self, params, browser, wm, rs, user_id, tts_engine=None):
-        tab_name = params['groups'][-1] if params['groups'] else ''
+        tab_name = params.get('target', '')
         success = await browser.close_tab_by_name(tab_name)
         
         if success:
@@ -334,7 +541,7 @@ class CommandRouter:
         return f"❌ Не нашла вкладку с {tab_name}"
     
     async def _handle_browser_switch_tab(self, params, browser, wm, rs, user_id, tts_engine=None):
-        tab_name = params['groups'][-1] if params['groups'] else ''
+        tab_name = params.get('target', '')
         success = await browser.switch_to_tab(tab_name)
         
         if success:
@@ -361,7 +568,7 @@ class CommandRouter:
     # ============== Window Handlers ==============
     
     async def _handle_window_switch(self, params, browser, wm, rs, user_id, tts_engine=None):
-        window_name = params['groups'][-1] if params['groups'] else ''
+        window_name = params.get('window_name', params.get('target', ''))
         success = wm.switch_to_window(window_name)
         
         if success:
@@ -369,7 +576,7 @@ class CommandRouter:
         return f"❌ Не нашла окно: {window_name}"
     
     async def _handle_window_minimize(self, params, browser, wm, rs, user_id, tts_engine=None):
-        window_name = params['groups'][-1] if params['groups'] else ''
+        window_name = params.get('window_name', params.get('target', ''))
         success = wm.minimize_window(window_name)
         
         if success:
@@ -377,7 +584,7 @@ class CommandRouter:
         return f"❌ Не удалось свернуть окно: {window_name}"
     
     async def _handle_window_maximize(self, params, browser, wm, rs, user_id, tts_engine=None):
-        window_name = params['groups'][-1] if params['groups'] else ''
+        window_name = params.get('window_name', params.get('target', ''))
         success = wm.maximize_window(window_name)
         
         if success:
@@ -385,7 +592,7 @@ class CommandRouter:
         return f"❌ Не удалось развернуть окно: {window_name}"
     
     async def _handle_window_snap_left(self, params, browser, wm, rs, user_id, tts_engine=None):
-        window_name = params['groups'][-1] if params['groups'] else ''
+        window_name = params.get('window_name', params.get('target', ''))
         success = wm.snap_window(window_name, 'left')
         
         if success:
@@ -393,7 +600,7 @@ class CommandRouter:
         return f"❌ Не удалось расположить окно"
     
     async def _handle_window_snap_right(self, params, browser, wm, rs, user_id, tts_engine=None):
-        window_name = params['groups'][-1] if params['groups'] else ''
+        window_name = params.get('window_name', params.get('target', ''))
         success = wm.snap_window(window_name, 'right')
         
         if success:
@@ -401,7 +608,7 @@ class CommandRouter:
         return f"❌ Не удалось расположить окно"
     
     async def _handle_window_fullscreen(self, params, browser, wm, rs, user_id, tts_engine=None):
-        window_name = params['groups'][-1] if params['groups'] else ''
+        window_name = params.get('window_name', params.get('target', ''))
         success = wm.snap_window(window_name, 'fullscreen')
         
         if success:
@@ -411,50 +618,35 @@ class CommandRouter:
     # ============== Reminder Handlers ==============
     
     async def _handle_reminder_set(self, params, browser, wm, rs, user_id, tts_engine=None):
-        groups = params.get('groups', [])
-        
-        # Parse time
-        time_value = 0
-        time_unit = 'minutes'
-        message = ''
-        
-        if len(groups) >= 4:
-            if groups[1]:  # has time specification
-                time_value = int(groups[1]) if groups[1] else 0
-                time_unit = groups[2] if groups[2] else 'minutes'
-                message = groups[3] if groups[3] else 'Напоминание'
-            else:
-                message = groups[3] if groups[3] else 'Напоминание'
+
+        time_value = params.get('time_value', 0)
+        time_unit = params.get('time_unit', 'minutes')
+        message = params.get('message', 'Напоминание')
         
         # Convert to minutes
-        if 'час' in time_unit:
+        if 'hour' in time_unit or 'час' in time_unit:
             time_value *= 60
-        elif 'секунд' in time_unit:
-            time_value = time_value / 60
-        
+        elif 'second' in time_unit or 'секунд' in time_unit:
+            time_value = max(1, time_value // 60)
         reminder_id = rs.add_reminder(user_id, message, minutes=int(time_value))
         return f"⏰ Напоминание установлено через {time_value} минут: {message}"
     
     async def _handle_timer(self, params, browser, wm, rs, user_id, tts_engine=None):
-        groups = params.get('groups', [])
         
-        time_value = int(groups[1]) if len(groups) > 1 and groups[1] else 5
-        time_unit = groups[2] if len(groups) > 2 and groups[2] else 'минут'
+        time_value = params.get('time_value', 5)
+        time_unit = params.get('time_unit', 'minutes')
         
-        if 'час' in time_unit:
+        if 'hour' in time_unit or 'час' in time_unit:
             time_value *= 60
-        elif 'секунд' in time_unit:
+        elif 'second' in time_unit or 'секунд' in time_unit:
             time_value = max(1, time_value // 60)
-        
         reminder_id = rs.add_timer(user_id, time_value)
         return f"⏱️ Таймер на {time_value} минут установлен!"
     
     async def _handle_alarm(self, params, browser, wm, rs, user_id, tts_engine=None):
-        groups = params.get('groups', [])
         
-        hour = int(groups[1]) if len(groups) > 1 and groups[1] else 7
-        minute = int(groups[2]) if len(groups) > 2 and groups[2] else 0
-        
+        hour = params.get('hour', 7)
+        minute = params.get('minute', 0)
         reminder_id = rs.add_alarm(user_id, hour, minute)
         return f"🕐 Будильник установлен на {hour:02d}:{minute:02d}!"
     
@@ -471,9 +663,8 @@ class CommandRouter:
         return response
     
     async def _handle_reminder_cancel(self, params, browser, wm, rs, user_id, tts_engine=None):
-        groups = params.get('groups', [])
-        reminder_id = int(groups[1]) if len(groups) > 1 and groups[1] else 0
         
+        reminder_id = params.get('time_value', 0)
         success = rs.cancel_reminder(reminder_id)
         
         if success:
@@ -496,9 +687,8 @@ class CommandRouter:
         )
     
     async def _handle_system_volume(self, params, browser, wm, rs, user_id, tts_engine=None):
-        groups = params.get('groups', [])
-        volume_cmd = groups[1] if len(groups) > 1 and groups[1] else '50'
         
+        volume_cmd = str(params.get('volume_level', '50'))
         try:
             from ctypes import cast, POINTER
             from comtypes import CLSCTX_ALL
@@ -543,110 +733,110 @@ class CommandRouter:
     
     async def _handle_system_shutdown(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for system shutdown via shutdown.exe"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Команда выключения поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['shutdown.exe', '/s', '/t', '0'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'shutdown.exe', '/s', '/t', '0',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "🔌 Компьютер будет выключен..."
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Shutdown error: {e}")
-            return f"❌ Ошибка выключения: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected shutdown error: {e}")
             return f"❌ Не удалось выключить компьютер: {e}"
     
     async def _handle_system_restart(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for system restart via shutdown.exe"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Команда перезагрузки поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['shutdown.exe', '/r', '/t', '0'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'shutdown.exe', '/r', '/t', '0',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "🔄 Компьютер будет перезагружен..."
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Restart error: {e}")
-            return f"❌ Ошибка перезагрузки: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected restart error: {e}")
             return f"❌ Не удалось перезагрузить компьютер: {e}"
     
     async def _handle_system_hibernate(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for system hibernate via shutdown.exe"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Гибернация поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['shutdown.exe', '/h'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'shutdown.exe', '/h',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "💤 Компьютер перейдёт в гибернацию..."
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Hibernate error: {e}")
-            return f"❌ Ошибка гибернации: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected hibernate error: {e}")
             return f"❌ Не удалось перевести в гибернацию: {e}"
     
     async def _handle_system_sleep(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for system sleep via rundll32"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Спящий режим поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['rundll32.exe', 'powrprof.dll,SetSuspendState', '0', '1', '0'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'rundll32.exe', 'powrprof.dll,SetSuspendState', '0', '1', '0',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "😴 Компьютер перейдёт в спящий режим..."
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Sleep error: {e}")
-            return f"❌ Ошибка перехода в сон: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected sleep error: {e}")
             return f"❌ Не удалось перевести в спящий режим: {e}"
     
     async def _handle_system_lock(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for workstation lock via rundll32 user32.dll,LockWorkStation"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Блокировка рабочей станции поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['rundll32.exe', 'user32.dll,LockWorkStation'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'rundll32.exe', 'user32.dll,LockWorkStation',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "🔒 Компьютер заблокирован"
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Lock error: {e}")
-            return f"❌ Ошибка блокировки: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected lock error: {e}")
             return f"❌ Не удалось заблокировать компьютер: {e}"
@@ -743,26 +933,17 @@ class CommandRouter:
         """Handler for setting auto-shutdown timer"""
         from core.assistant_controller import get_assistant_controller
         
-        groups = params.get('groups', [])
         
-        # Парсим время
-        time_value = 10  # по умолчанию 10 минут
-        time_unit = 'минут'
-        
-        if len(groups) >= 3:
-            if groups[1]:
-                time_value = int(groups[1])
-            if groups[2]:
-                time_unit = groups[2]
+        time_value = params.get('time_value', 10)
+        time_unit = params.get('time_unit', 'minutes')
         
         # Конвертируем в секунды
-        if 'час' in time_unit:
+        if 'hour' in time_unit:
             seconds = time_value * 3600
-        elif 'секунд' in time_unit:
+        elif 'second' in time_unit:
             seconds = time_value
-        else:  # минуты
+        else:  # minutes
             seconds = time_value * 60
-        
         controller = get_assistant_controller()
         controller.set_auto_shutdown_interval(seconds)
         
@@ -790,7 +971,7 @@ class CommandRouter:
         """Handler for creating a text file on desktop"""
         from utils.desktop_file_manager import create_desktop_file, FileAction
         
-        filename = params['groups'][-1] if params['groups'] else 'новый_файл'
+        filename = params.get('filename', 'новый_файл')
         
         result = create_desktop_file(filename)
         
@@ -802,7 +983,7 @@ class CommandRouter:
         """Handler for editing a text file on desktop"""
         from utils.desktop_file_manager import edit_desktop_file
         
-        filename = params['groups'][-1] if params['groups'] else ''
+        filename = params.get('filename', '')
         
         if not filename:
             return "[ERR] Укажите имя файла для редактирования"
@@ -817,7 +998,7 @@ class CommandRouter:
         """Handler for deleting a text file from desktop"""
         from utils.desktop_file_manager import delete_desktop_file
         
-        filename = params['groups'][-1] if params['groups'] else ''
+        filename = params.get('filename', '')
         
         if not filename:
             return "[ERR] Укажите имя файла для удаления"
@@ -832,11 +1013,9 @@ class CommandRouter:
         """Handler for writing text to a file on desktop"""
         from utils.desktop_file_manager import manage_desktop_file, FileAction
         
-        groups = params.get('groups', [])
-        # groups: (запиши/добавь/напиши, в/пусто, файл/текстовый документ, имя_файла, None, текст)
-        filename = groups[3] if len(groups) > 3 else ''
-        content = groups[5] if len(groups) > 5 else ''
         
+        filename = params.get('filename', '')
+        content = params.get('content', '')
         if not filename:
             return "[ERR] Укажите имя файла"
         
@@ -872,7 +1051,7 @@ class CommandRouter:
     # ============== Info Handlers ==============
 
     async def _handle_weather(self, params, browser, wm, rs, user_id, tts_engine=None):
-        city = params['groups'][-1].strip() if params.get('groups') and params['groups'][-1] else 'Москва'
+        city = params.get('city', 'Москва')
         return await info_services.get_weather(city=city)
 
     async def _handle_exchange_rates(self, params, browser, wm, rs, user_id, tts_engine=None):

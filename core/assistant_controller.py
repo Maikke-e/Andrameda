@@ -12,7 +12,7 @@
 
 import asyncio
 import logging
-import threading
+import asyncio
 import time
 from enum import Enum
 from typing import Optional, Callable, Dict, Any
@@ -51,10 +51,14 @@ class AssistantController:
     
     def __init__(self):
         self.state = AssistantState.ACTIVE
-        self._lock = threading.Lock()
         
         # Таймер автоматического выключения
-        self._auto_shutdown_timer: Optional[threading.Timer] = None
+        self._auto_shutdown_task: Optional[asyncio.Task] = None
+        try:
+            self._main_loop = asyncio.get_running_loop()
+        except RuntimeError:
+            self._main_loop = None
+        self._shutdown_time: Optional[float] = None
         self._auto_shutdown_interval: int = ASSISTANT_AUTO_SHUTDOWN_INTERVAL
         self._auto_shutdown_enabled: bool = False
         
@@ -91,39 +95,38 @@ class AssistantController:
         Returns:
             Dict с результатом операции
         """
-        with self._lock:
-            if self.state == AssistantState.DEACTIVATED:
-                return {
-                    'success': False,
-                    'message': 'Помощник уже деактивирован',
-                    'state': self.state.value
-                }
-            
-            # Устанавливаем интервал автоматического выключения
-            if auto_shutdown_seconds is not None:
-                self._auto_shutdown_interval = max(0, auto_shutdown_seconds)
-            
-            # Меняем состояние
-            self.state = AssistantState.DEACTIVATED
-            
-            # Запускаем таймер автоматического выключения
-            if self._auto_shutdown_interval > 0:
-                self._start_auto_shutdown_timer()
-            
-            # Уведомляем подписчиков
-            self._notify_state_change()
-            
-            logger.info(
-                f"Assistant deactivated "
-                f"(auto_shutdown in {self._auto_shutdown_interval}s)"
-            )
-            
+        if self.state == AssistantState.DEACTIVATED:
             return {
-                'success': True,
-                'message': self._get_deactivation_message(),
-                'state': self.state.value,
-                'auto_shutdown_seconds': self._auto_shutdown_interval
+                'success': False,
+                'message': 'Помощник уже деактивирован',
+                'state': self.state.value
             }
+            
+        # Устанавливаем интервал автоматического выключения
+        if auto_shutdown_seconds is not None:
+            self._auto_shutdown_interval = max(0, auto_shutdown_seconds)
+            
+        # Меняем состояние
+        self.state = AssistantState.DEACTIVATED
+            
+        # Запускаем таймер автоматического выключения
+        if self._auto_shutdown_interval > 0:
+            self._start_auto_shutdown_timer()
+            
+        # Уведомляем подписчиков
+        self._notify_state_change()
+            
+        logger.info(
+            f"Assistant deactivated "
+            f"(auto_shutdown in {self._auto_shutdown_interval}s)"
+        )
+            
+        return {
+            'success': True,
+            'message': self._get_deactivation_message(),
+            'state': self.state.value,
+            'auto_shutdown_seconds': self._auto_shutdown_interval
+        }
     
     def activate(self, secret_code: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -136,42 +139,41 @@ class AssistantController:
         Returns:
             Dict с результатом операции
         """
-        with self._lock:
-            if self.state == AssistantState.ACTIVE:
-                return {
-                    'success': False,
-                    'message': 'Помощник уже активен',
-                    'state': self.state.value
-                }
-            
-            # Проверяем секретный код если он требуется
-            if self._secret_code_enabled and secret_code is not None:
-                if not self._verify_secret_code(secret_code):
-                    logger.warning(f"Invalid secret code attempt: '{secret_code}'")
-                    return {
-                        'success': False,
-                        'message': 'Неверный секретный код',
-                        'state': self.state.value,
-                        'requires_secret': True
-                    }
-            
-            # Отменяем таймер автоматического выключения
-            self._cancel_auto_shutdown_timer()
-            
-            # Меняем состояние
-            self.state = AssistantState.ACTIVE
-            
-            # Уведомляем подписчиков
-            self._notify_state_change()
-            self._notify_activation()
-            
-            logger.info("Assistant activated")
-            
+        if self.state == AssistantState.ACTIVE:
             return {
-                'success': True,
-                'message': 'Помощник активирован! Чем могу помочь?',
+                'success': False,
+                'message': 'Помощник уже активен',
                 'state': self.state.value
             }
+
+        # Проверяем секретный код если он требуется
+        if self._secret_code_enabled and secret_code is not None:
+            if not self._verify_secret_code(secret_code):
+                logger.warning(f"Invalid secret code attempt: '{secret_code}'")
+                return {
+                    'success': False,
+                    'message': 'Неверный секретный код',
+                    'state': self.state.value,
+                    'requires_secret': True
+                }
+            
+        # Отменяем таймер автоматического выключения
+        self._cancel_auto_shutdown_timer()
+            
+        # Меняем состояние
+        self.state = AssistantState.ACTIVE
+            
+        # Уведомляем подписчиков
+        self._notify_state_change()
+        self._notify_activation()
+            
+        logger.info("Assistant activated")
+            
+        return {
+            'success': True,
+            'message': 'Помощник активирован! Чем могу помочь?',
+            'state': self.state.value
+        }
     
     def is_active(self) -> bool:
         """Проверить, активен ли помощник"""
@@ -193,41 +195,45 @@ class AssistantController:
         
         if self._auto_shutdown_interval <= 0:
             return
-        
-        self._auto_shutdown_timer = threading.Timer(
-            self._auto_shutdown_interval,
-            self._on_auto_shutdown
-        )
-        self._auto_shutdown_timer.daemon = True
-        self._auto_shutdown_timer.start()
+
+        loop = self._main_loop or asyncio.get_event_loop()
+        self._auto_shutdown_task = loop.create_task(self._auto_shutdown_coro())
+        self._shutdown_time = loop.time() + self._auto_shutdown_interval
         
         logger.info(
             f"Auto-shutdown timer started "
             f"(will deactivate in {self._auto_shutdown_interval}s)"
         )
+
+    async def _auto_shutdown_coro(self):
+        """Корутина таймера автоматического выключения"""
+        try:
+            await asyncio.sleep(self._auto_shutdown_interval)
+            self._on_auto_shutdown()
+        except asyncio.CancelledError:
+            pass
     
     def _cancel_auto_shutdown_timer(self):
         """Отменить таймер автоматического выключения"""
-        if self._auto_shutdown_timer:
-            self._auto_shutdown_timer.cancel()
-            self._auto_shutdown_timer = None
+        if self._auto_shutdown_task:
+            self._auto_shutdown_task.cancel()
+            self._auto_shutdown_task = None
+            self._shutdown_time = None
             logger.debug("Auto-shutdown timer cancelled")
     
     def _on_auto_shutdown(self):
         """Обработчик автоматического выключения по таймеру"""
-        with self._lock:
-            if self.state == AssistantState.DEACTIVATED:
-                # Уже деактивирован - просто уведомляем
-                logger.info("Auto-shutdown triggered (already deactivated)")
-                self._notify_state_change()
+        if self.state == AssistantState.DEACTIVATED:
+            # Уже деактивирован - просто уведомляем
+            logger.info("Auto-shutdown triggered (already deactivated)")
+            self._notify_state_change()
     
     def set_auto_shutdown_interval(self, seconds: int):
         """Установить интервал автоматического выключения"""
-        with self._lock:
-            self._auto_shutdown_interval = max(0, seconds)
-            if self.state == AssistantState.DEACTIVATED and self._auto_shutdown_interval > 0:
-                self._start_auto_shutdown_timer()
-            logger.info(f"Auto-shutdown interval set to {self._auto_shutdown_interval}s")
+        self._auto_shutdown_interval = max(0, seconds)
+        if self.state == AssistantState.DEACTIVATED and self._auto_shutdown_interval > 0:
+            self._start_auto_shutdown_timer()
+        logger.info(f"Auto-shutdown interval set to {self._auto_shutdown_interval}s")
     
     def get_auto_shutdown_interval(self) -> int:
         """Получить текущий интервал автоматического выключения"""
@@ -235,30 +241,28 @@ class AssistantController:
     
     def get_remaining_auto_shutdown_time(self) -> Optional[int]:
         """Получить оставшееся время до автоматического выключения (в секундах)"""
-        if self._auto_shutdown_timer and self.state == AssistantState.DEACTIVATED:
-            # Таймер работает, возвращаем оставшееся время
-            return self._auto_shutdown_interval
+        if self._auto_shutdown_task and self.state == AssistantState.DEACTIVATED and self._shutdown_time:
+            loop = self._main_loop or asyncio.get_event_loop()
+            remaining = int(self._shutdown_time - loop.time())
+            return max(0, remaining)
         return None
     
     # ============== Секретный код/фраза ==============
     
     def set_secret_code(self, code: str):
         """Установить секретный код/фразу для активации"""
-        with self._lock:
-            self._secret_code = code.lower().strip()
-            logger.info(f"Secret code updated: '{self._secret_code}'")
+        self._secret_code = code.lower().strip()
+        logger.info(f"Secret code updated: '{self._secret_code}'")
     
     def set_secret_phrase(self, phrase: str):
         """Установить секретную фразу для активации"""
-        with self._lock:
-            self._secret_phrase = phrase.lower().strip()
-            logger.info(f"Secret phrase updated: '{self._secret_phrase}'")
+        self._secret_phrase = phrase.lower().strip()
+        logger.info(f"Secret phrase updated: '{self._secret_phrase}'")
     
     def enable_secret_code(self, enabled: bool):
         """Включить/выключить проверку секретного кода"""
-        with self._lock:
-            self._secret_code_enabled = enabled
-            logger.info(f"Secret code check {'enabled' if enabled else 'disabled'}")
+        self._secret_code_enabled = enabled
+        logger.info(f"Secret code check {'enabled' if enabled else 'disabled'}")
     
     def _verify_secret_code(self, code: str) -> bool:
         """Проверить секретный код"""
