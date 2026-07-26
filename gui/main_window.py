@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import (
     QLabel, QLineEdit, QPushButton, QSpacerItem, QSizePolicy, QFrame
 )
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QTimer, QPoint
-from PyQt6.QtGui import QFont, QColor, QPalette, QIcon, QPainter, QBrush, QPen
+from PyQt6.QtGui import QFont, QColor, QPalette, QIcon, QPainter, QBrush, QPen, QRadialGradient
 
 # A custom widget for the glowing circle in the center
 class GlowingCircleWidget(QWidget):
@@ -35,8 +35,8 @@ class GlowingCircleWidget(QWidget):
         painter.save()
         painter.rotate(self.rotation_angle)
 
-        # Draw outer dashed ring (simplified simulation of the UI)
-        pen = QPen(QColor(0, 255, 255, 100))
+        # Draw outer dashed ring (purple)
+        pen = QPen(QColor(138, 43, 226, 100)) # BlueViolet with alpha
         pen.setWidth(10)
         pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(pen)
@@ -48,8 +48,8 @@ class GlowingCircleWidget(QWidget):
         painter.save()
         painter.rotate(-self.rotation_angle * 1.5) # Rotate opposite direction and faster
 
-        # Draw middle ring (make it dashed so rotation is visible)
-        pen = QPen(QColor(0, 255, 255, 180))
+        # Draw middle ring (purple, lighter)
+        pen = QPen(QColor(186, 85, 211, 180)) # MediumOrchid with alpha
         pen.setWidth(4)
         pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(pen)
@@ -57,14 +57,19 @@ class GlowingCircleWidget(QWidget):
 
         painter.restore()
 
+        # Create radial gradient for inner glowing core
+        gradient = QRadialGradient(QPoint(0, 0), 40)
+        gradient.setColorAt(0.0, QColor(238, 130, 238, 255)) # Violet at center
+        gradient.setColorAt(1.0, QColor(148, 0, 211, 200))   # DarkViolet at edge
+
         # Draw inner glowing core
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor(0, 255, 255, 255)))
+        painter.setBrush(QBrush(gradient))
         painter.drawEllipse(QPoint(0, 0), 40, 40)
 
-        # Soft glow
-        painter.setBrush(QBrush(QColor(0, 255, 255, 80)))
-        painter.drawEllipse(QPoint(0, 0), 60, 60)
+        # Soft glow (large diffuse purple circle)
+        painter.setBrush(QBrush(QColor(138, 43, 226, 60)))
+        painter.drawEllipse(QPoint(0, 0), 70, 70)
 
 class AndromedaMainWindow(QMainWindow):
     command_entered = pyqtSignal(str)
@@ -197,7 +202,7 @@ class AndromedaMainWindow(QMainWindow):
         self.response_label = QLabel("")
         self.response_label.setWordWrap(True)
         self.response_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.response_label.setStyleSheet("color: #00ffff; font-size: 14px; min-height: 40px;")
+        self.response_label.setStyleSheet("color: #ee82ee; font-size: 14px; min-height: 40px;")
         main_layout.addWidget(self.response_label)
 
         # --- Spacer ---
