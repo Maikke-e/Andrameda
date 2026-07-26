@@ -438,7 +438,7 @@ class LocalVoiceListener:
         try:
             # Add to context
             self.context_manager.add_command(self.LOCAL_USER_ID, text)
-            context = self.context_manager.get_context_for_llm(self.LOCAL_USER_ID, text)
+            context = self.context_manager.get_context(self.LOCAL_USER_ID)
             
             # Start timing
             self.timing_analyzer.start_timer(self.LOCAL_USER_ID)

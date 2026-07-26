@@ -4,9 +4,7 @@
 
 import asyncio
 import logging
-import os
 import tempfile
-import wave
 from typing import Optional
 
 import edge_tts
@@ -53,49 +51,18 @@ class EdgeTTSEngine:
             )
             
             # Save to temp file
-            with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as f:
+            with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as f:
                 output_path = f.name
             
             # Generate and save audio
             await communicate.save(output_path)
             
-            # Ensure WAV format for PyAudio compatibility
-            wav_path = self._ensure_wav_format(output_path)
-            if wav_path is None:
-                return None
-            
             logger.debug(f"Edge TTS generated: {text[:30]}...")
-            return wav_path
+            return output_path
             
         except Exception as e:
             logger.error(f"Edge TTS error: {e}")
             self._available = False
-            return None
-    
-    def _ensure_wav_format(self, filepath: str) -> Optional[str]:
-        """Ensure file is in WAV format for PyAudio compatibility"""
-        try:
-            with wave.open(filepath, 'rb') as wf:
-                wf.close()
-                return filepath
-        except wave.Error:
-            pass
-        
-        # Try to convert using torchaudio
-        try:
-            import torchaudio
-            waveform, sample_rate = torchaudio.load(filepath)
-            wav_path = filepath + '.wav'
-            if os.path.exists(wav_path):
-                os.unlink(wav_path)
-            torchaudio.save(wav_path, waveform, sample_rate, encoding='PCM_S', bits_per_sample=16)
-            try:
-                os.unlink(filepath)
-            except Exception:
-                pass
-            return wav_path
-        except Exception as e:
-            logger.warning(f"Failed to convert Edge TTS output to WAV: {e}")
             return None
     
     def _get_rate(self, emotion: str) -> str:
@@ -105,9 +72,9 @@ class EdgeTTSEngine:
             'sad': '-10%',
             'excited': '+20%',
             'calm': '-5%',
-            'neutral': '+0%'
+            'neutral': '0%'
         }
-        return rates.get(emotion, '+0%')
+        return rates.get(emotion, '0%')
     
     def _get_volume(self, emotion: str) -> str:
         """Get volume based on emotion"""
@@ -116,9 +83,9 @@ class EdgeTTSEngine:
             'sad': '-10%',
             'excited': '+20%',
             'calm': '-5%',
-            'neutral': '+0%'
+            'neutral': '0%'
         }
-        return volumes.get(emotion, '+0%')
+        return volumes.get(emotion, '0%')
     
     def is_available(self) -> bool:
         """Check if Edge TTS is available (has internet connection)"""

@@ -16,7 +16,7 @@ DATA_DIR = BASE_DIR / 'data'
 LOGS_DIR = BASE_DIR / 'logs'
 
 # --- Screenshot Settings ---
-SCREENSHOT_DIR = Path(os.getenv('SCREENSHOT_DIR', r'C:\Users\artem\Pictures\Andra_Screenshots'))
+SCREENSHOT_DIR = Path(os.getenv('SCREENSHOT_DIR', r'C:\Users\Andra\Pictures\Andra_Screenshots'))
 
 # Create directories
 for dir_path in [CACHE_DIR, DATA_DIR, LOGS_DIR, SCREENSHOT_DIR]:
@@ -46,7 +46,7 @@ if _white_list_raw:
 
 # --- API Keys ---
 PICOVOICE_TOKEN = os.getenv('PICOVOICE_TOKEN', '')
-OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434/v1')
+GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
 
 # --- Vosk ---
 VOSK_MODEL_PATH = os.getenv('VOSK_MODEL_PATH', 'model_small')
@@ -97,10 +97,10 @@ WINDOW_SNAP_DELAY = 0.5
 LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO')
 LOG_FILE = LOGS_DIR / 'andromeda.log'
 
-# --- Ollama Models ---
-OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3')
-OLLAMA_TEMPERATURE = 0.7
-OLLAMA_MAX_TOKENS = 1024
+# --- Groq Models ---
+GROQ_MODEL = "llama-3.1-8b-instant"
+GROQ_TEMPERATURE = 0.7
+GROQ_MAX_TOKENS = 1024
 
 # --- Timing Analysis ---
 TIMING_LOG_FILE = DATA_DIR / 'timing_analysis.json'

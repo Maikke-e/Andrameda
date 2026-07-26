@@ -19,7 +19,9 @@ elif hasattr(sys.stdout, 'reconfigure'):
 else:
     os.environ['PYTHONIOENCODING'] = 'utf-8'
 
-from config import LOG_LEVEL, LOG_FILE
+from config import LOG_LEVEL, LOG_FILE, VA_NAME, VA_VER, LOCAL_VOICE_ENABLED
+from core.telegram_bot import AndromedaTelegramBot
+from core.assistant_controller import get_assistant_controller
 
 def setup_logging():
     log_format = '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
@@ -37,12 +39,6 @@ def setup_logging():
             stream_handler
         ]
     )
-
-setup_logging()
-
-from config import VA_NAME, VA_VER, LOCAL_VOICE_ENABLED
-from core.telegram_bot import AndromedaTelegramBot
-from core.assistant_controller import get_assistant_controller
 
 
 class AndromedaApp:
@@ -64,6 +60,7 @@ class AndromedaApp:
     
     async def start(self):
         """Start Andromeda"""
+        setup_logging()
         logger = logging.getLogger(__name__)
         
         logger.info(f"╔══════════════════════════════════════════╗")
