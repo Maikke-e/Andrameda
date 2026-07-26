@@ -72,13 +72,18 @@ class AndromedaMainWindow(QMainWindow):
 
         # --- Header ---
         header_layout = QHBoxLayout()
+        header_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         # Logo placeholder
-        logo_label = QLabel("🤖")
+        logo_label = QLabel("🌌")
         logo_label.setFont(QFont("Segoe UI", 32))
+        logo_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
 
         # Title
         title_layout = QVBoxLayout()
+        title_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        title_layout.setSpacing(0)
+
         title_label = QLabel("ANDROMEDA")
         title_label.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
         title_label.setStyleSheet("color: white;")
@@ -89,11 +94,16 @@ class AndromedaMainWindow(QMainWindow):
 
         title_layout.addWidget(title_label)
         title_layout.addWidget(subtitle_label)
-        title_layout.addStretch()
 
-        header_layout.addWidget(logo_label)
-        header_layout.addLayout(title_layout)
-        header_layout.addStretch()
+        # We group logo and titles closely
+        left_header = QHBoxLayout()
+        left_header.addWidget(logo_label)
+        left_header.addSpacing(10)
+        left_header.addLayout(title_layout)
+
+        header_layout.addLayout(left_header)
+        header_layout.addStretch()  # pushes buttons to the right
+
 
         # Header buttons
         btn_commands = QPushButton("🔠 КОМАНДЫ")
