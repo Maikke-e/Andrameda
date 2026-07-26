@@ -543,110 +543,110 @@ class CommandRouter:
     
     async def _handle_system_shutdown(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for system shutdown via shutdown.exe"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Команда выключения поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['shutdown.exe', '/s', '/t', '0'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'shutdown.exe', '/s', '/t', '0',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "🔌 Компьютер будет выключен..."
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Shutdown error: {e}")
-            return f"❌ Ошибка выключения: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected shutdown error: {e}")
             return f"❌ Не удалось выключить компьютер: {e}"
     
     async def _handle_system_restart(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for system restart via shutdown.exe"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Команда перезагрузки поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['shutdown.exe', '/r', '/t', '0'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'shutdown.exe', '/r', '/t', '0',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "🔄 Компьютер будет перезагружен..."
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Restart error: {e}")
-            return f"❌ Ошибка перезагрузки: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected restart error: {e}")
             return f"❌ Не удалось перезагрузить компьютер: {e}"
     
     async def _handle_system_hibernate(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for system hibernate via shutdown.exe"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Гибернация поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['shutdown.exe', '/h'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'shutdown.exe', '/h',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "💤 Компьютер перейдёт в гибернацию..."
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Hibernate error: {e}")
-            return f"❌ Ошибка гибернации: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected hibernate error: {e}")
             return f"❌ Не удалось перевести в гибернацию: {e}"
     
     async def _handle_system_sleep(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for system sleep via rundll32"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Спящий режим поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['rundll32.exe', 'powrprof.dll,SetSuspendState', '0', '1', '0'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'rundll32.exe', 'powrprof.dll,SetSuspendState', '0', '1', '0',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "😴 Компьютер перейдёт в спящий режим..."
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Sleep error: {e}")
-            return f"❌ Ошибка перехода в сон: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected sleep error: {e}")
             return f"❌ Не удалось перевести в спящий режим: {e}"
     
     async def _handle_system_lock(self, params, browser, wm, rs, user_id, tts_engine=None):
         """Handler for workstation lock via rundll32 user32.dll,LockWorkStation"""
-        import subprocess
         import sys
         
         if sys.platform != 'win32':
             return "❌ Блокировка рабочей станции поддерживается только на Windows"
         
         try:
-            subprocess.run(
-                ['rundll32.exe', 'user32.dll,LockWorkStation'],
-                check=True,
-                capture_output=True
+            proc = await asyncio.create_subprocess_exec(
+                'rundll32.exe', 'user32.dll,LockWorkStation',
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
+            await proc.communicate()
+            if proc.returncode != 0:
+                raise Exception(f"Process returned {proc.returncode}")
             return "🔒 Компьютер заблокирован"
-        except subprocess.CalledProcessError as e:
-            logger.error(f"Lock error: {e}")
-            return f"❌ Ошибка блокировки: {e}"
+
         except Exception as e:
             logger.error(f"Unexpected lock error: {e}")
             return f"❌ Не удалось заблокировать компьютер: {e}"
