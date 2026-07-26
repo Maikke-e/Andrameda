@@ -385,6 +385,11 @@ class CommandRouter:
                 return await self._handle_conversation(text, context, user_id, reminder_system, context_manager)
 
         except Exception as e:
+            import groq
+            if isinstance(e, groq.PermissionDeniedError) or (hasattr(e, 'status_code') and e.status_code == 403):
+                logger.error(f"Groq API Error 403 (Permission Denied): {e}")
+                return "❌ Доступ к нейросети заблокирован (Ошибка 403). Пожалуйста, включите VPN или настройте прокси.", 'error'
+
             logger.error(f"Routing/LLM error: {e}", exc_info=True)
             # Fallback to general conversation if tool calling fails
             return await self._handle_conversation(text, context, user_id, reminder_system, context_manager)
@@ -455,6 +460,11 @@ class CommandRouter:
             return answer, 'conversation'
             
         except Exception as e:
+            import groq
+            if isinstance(e, groq.PermissionDeniedError) or (hasattr(e, 'status_code') and e.status_code == 403):
+                logger.error(f"Groq API Error 403 (Permission Denied): {e}")
+                return "❌ Доступ к нейросети заблокирован (Ошибка 403). Пожалуйста, включите VPN или настройте прокси.", 'error'
+
             logger.error(f"LLM error: {e}")
             return f"Извини, не могу сейчас ответить. Ошибка: {e}", 'error'
     

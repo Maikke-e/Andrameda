@@ -72,9 +72,9 @@ class EdgeTTSEngine:
             'sad': '-10%',
             'excited': '+20%',
             'calm': '-5%',
-            'neutral': '0%'
+            'neutral': '+0%'
         }
-        return rates.get(emotion, '0%')
+        return rates.get(emotion, '+0%')
     
     def _get_volume(self, emotion: str) -> str:
         """Get volume based on emotion"""
@@ -83,9 +83,9 @@ class EdgeTTSEngine:
             'sad': '-10%',
             'excited': '+20%',
             'calm': '-5%',
-            'neutral': '0%'
+            'neutral': '+0%'
         }
-        return volumes.get(emotion, '0%')
+        return volumes.get(emotion, '+0%')
     
     def is_available(self) -> bool:
         """Check if Edge TTS is available (has internet connection)"""
