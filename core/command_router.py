@@ -57,13 +57,13 @@ class CommandRouter:
             # System commands
             'system_status': self._handle_system_status,
             'system_volume': self._handle_system_volume,
-            'monitor_off': self._handle_monitor_off,
+            'system_monitor_off': self._handle_monitor_off,
             'system_shutdown': self._handle_system_shutdown,
             'system_restart': self._handle_system_restart,
             'system_hibernate': self._handle_system_hibernate,
             'system_sleep': self._handle_system_sleep,
             'system_lock': self._handle_system_lock,
-            'screenshot': self._handle_screenshot,
+            'system_screenshot': self._handle_screenshot,
             
             # Assistant control commands
             'assistant_deactivate': self._handle_assistant_deactivate,

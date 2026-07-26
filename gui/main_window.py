@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QSpacerItem, QSizePolicy, QFrame
 )
-from PyQt6.QtCore import Qt, QSize, pyqtSignal
+from PyQt6.QtCore import Qt, QSize, pyqtSignal, QTimer
 from PyQt6.QtGui import QFont, QColor, QPalette, QIcon, QPainter, QBrush, QPen
 
 # A custom widget for the glowing circle in the center
@@ -12,6 +12,15 @@ class GlowingCircleWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumSize(300, 300)
+        self.rotation_angle = 0
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.update_rotation)
+        self.timer.start(50)  # Update every 50ms (20fps)
+
+    def update_rotation(self):
+        self.rotation_angle = (self.rotation_angle + 1) % 360
+        self.update()
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -20,28 +29,42 @@ class GlowingCircleWidget(QWidget):
         rect = self.rect()
         center = rect.center()
 
+        painter.translate(center)
+
+        # Save painter state before rotation
+        painter.save()
+        painter.rotate(self.rotation_angle)
+
         # Draw outer dashed ring (simplified simulation of the UI)
         pen = QPen(QColor(0, 255, 255, 100))
         pen.setWidth(10)
         pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(pen)
-        painter.drawEllipse(center, 120, 120)
+        painter.drawEllipse(QSize(0, 0).center(), 120, 120)
 
-        # Draw middle ring
+        painter.restore()
+
+        # Save painter state before inner rotation
+        painter.save()
+        painter.rotate(-self.rotation_angle * 1.5) # Rotate opposite direction and faster
+
+        # Draw middle ring (make it dashed so rotation is visible)
         pen = QPen(QColor(0, 255, 255, 180))
         pen.setWidth(4)
-        pen.setStyle(Qt.PenStyle.SolidLine)
+        pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(pen)
-        painter.drawEllipse(center, 90, 90)
+        painter.drawEllipse(QSize(0, 0).center(), 90, 90)
+
+        painter.restore()
 
         # Draw inner glowing core
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor(0, 255, 255, 255)))
-        painter.drawEllipse(center, 40, 40)
+        painter.drawEllipse(QSize(0, 0).center(), 40, 40)
 
         # Soft glow
         painter.setBrush(QBrush(QColor(0, 255, 255, 80)))
-        painter.drawEllipse(center, 60, 60)
+        painter.drawEllipse(QSize(0, 0).center(), 60, 60)
 
 class AndromedaMainWindow(QMainWindow):
     command_entered = pyqtSignal(str)
@@ -194,13 +217,15 @@ class AndromedaMainWindow(QMainWindow):
         # --- Footer Status Bar ---
         footer_layout = QHBoxLayout()
 
-        self.status_mic = self._create_status_widget("🟢", "Микрофон", "Готов")
+        self.status_mic = self._create_status_widget("🟢", "Микрофон", "Готов (Активен)")
         self.status_nn = self._create_status_widget("🟠", "Нейросети", "Groq + Silero")
         self.status_res = self._create_status_widget("🔵", "Ресурсы", "RAM: --")
 
-        footer_layout.addWidget(self.status_mic)
-        footer_layout.addWidget(self.status_nn)
-        footer_layout.addWidget(self.status_res)
+        footer_layout.addWidget(self.status_mic, alignment=Qt.AlignmentFlag.AlignLeft)
+        footer_layout.addStretch()
+        footer_layout.addWidget(self.status_nn, alignment=Qt.AlignmentFlag.AlignCenter)
+        footer_layout.addStretch()
+        footer_layout.addWidget(self.status_res, alignment=Qt.AlignmentFlag.AlignRight)
 
         main_layout.addLayout(footer_layout)
 
