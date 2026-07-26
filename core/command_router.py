@@ -307,10 +307,20 @@ class CommandRouter:
         if len(context) > 0:
             # Оставим только последние несколько сообщений для понимания
             recent_context = context[-3:]
-            messages.extend(recent_context)
+            for entry in recent_context:
+                normalized = {"role": entry.get("role", "user")}
+                if "content" in entry:
+                    normalized["content"] = entry["content"]
+                elif entry.get("role") == "user":
+                    normalized["content"] = entry.get("command", "")
+                elif entry.get("role") == "assistant":
+                    normalized["content"] = entry.get("response", "")
+                else:
+                    normalized["content"] = ""
+                messages.append(normalized)
 
         # Добавляем текущий текст (если он не в контексте)
-        if not messages[-1]["content"] == text:
+        if not messages[-1].get("content") == text:
              messages.append({"role": "user", "content": text})
 
         try:
@@ -440,7 +450,17 @@ class CommandRouter:
             messages = [{"role": "system", "content": system_prompt}]
             
             # Add conversation history (already includes current user message)
-            messages.extend(conversation_history)
+            for entry in conversation_history:
+                normalized = {"role": entry.get("role", "user")}
+                if "content" in entry:
+                    normalized["content"] = entry["content"]
+                elif entry.get("role") == "user":
+                    normalized["content"] = entry.get("command", "")
+                elif entry.get("role") == "assistant":
+                    normalized["content"] = entry.get("response", "")
+                else:
+                    normalized["content"] = ""
+                messages.append(normalized)
             
             response = await self.llm_client.chat.completions.create(
                 model=OLLAMA_MODEL,

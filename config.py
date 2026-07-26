@@ -16,7 +16,7 @@ DATA_DIR = BASE_DIR / 'data'
 LOGS_DIR = BASE_DIR / 'logs'
 
 # --- Screenshot Settings ---
-SCREENSHOT_DIR = Path(os.getenv('SCREENSHOT_DIR', r'C:\Users\Andra\Pictures\Andra_Screenshots'))
+SCREENSHOT_DIR = Path(os.getenv('SCREENSHOT_DIR', r'C:\Users\artem\Pictures\Andra_Screenshots'))
 
 # Create directories
 for dir_path in [CACHE_DIR, DATA_DIR, LOGS_DIR, SCREENSHOT_DIR]:
