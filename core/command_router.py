@@ -8,13 +8,13 @@ import re
 from typing import Dict, List, Tuple, Optional, Any
 from datetime import datetime
 
-from groq import AsyncGroq
+from openai import AsyncOpenAI
 
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
-from config import GROQ_API_KEY, GROQ_MODEL, GROQ_TEMPERATURE, GROQ_MAX_TOKENS, VA_NAME
+from config import OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TEMPERATURE, OLLAMA_MAX_TOKENS, VA_NAME
 from utils.info_services import info_services
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ class CommandRouter:
     """Routes user commands to appropriate handlers"""
     
     def __init__(self):
-        self.groq = AsyncGroq(api_key=GROQ_API_KEY)
+        self.llm_client = AsyncOpenAI(base_url=OLLAMA_BASE_URL, api_key="ollama")
         self.handlers = self._register_handlers()
         self._info_services = None
     
@@ -314,13 +314,12 @@ class CommandRouter:
              messages.append({"role": "user", "content": text})
 
         try:
-            response = await self.groq.chat.completions.create(
-                model=GROQ_MODEL,
+            response = await self.llm_client.chat.completions.create(
+                model=OLLAMA_MODEL,
                 messages=messages,
                 tools=self._get_tools(),
                 tool_choice="auto",
-                temperature=0.1,  # Низкая температура для функций
-                max_tokens=GROQ_MAX_TOKENS
+                temperature=0.1
             )
 
             message = response.choices[0].message
@@ -443,11 +442,10 @@ class CommandRouter:
             # Add conversation history (already includes current user message)
             messages.extend(conversation_history)
             
-            response = await self.groq.chat.completions.create(
-                model=GROQ_MODEL,
+            response = await self.llm_client.chat.completions.create(
+                model=OLLAMA_MODEL,
                 messages=messages,
-                temperature=GROQ_TEMPERATURE,
-                max_tokens=GROQ_MAX_TOKENS
+                temperature=OLLAMA_TEMPERATURE
             )
             
             answer = response.choices[0].message.content

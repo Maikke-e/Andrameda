@@ -14,7 +14,7 @@ pyaudio==0.2.14
 numpy==1.26.3
 
 # --- AI / LLM ---
-groq==0.4.2
+openai>=1.0.0
 
 # --- TTS ---
 torch==2.2.0
