@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QSpacerItem, QSizePolicy, QFrame
 )
-from PyQt6.QtCore import Qt, QSize, pyqtSignal, QTimer, QPoint
+from PyQt6.QtCore import Qt, QSize, pyqtSignal, QTimer, QPoint, QPointF
 from PyQt6.QtGui import QFont, QColor, QPalette, QIcon, QPainter, QBrush, QPen, QRadialGradient
 
 # A custom widget for the glowing circle in the center
@@ -58,7 +58,7 @@ class GlowingCircleWidget(QWidget):
         painter.restore()
 
         # Create radial gradient for inner glowing core
-        gradient = QRadialGradient(QPoint(0, 0), 40)
+        gradient = QRadialGradient(QPointF(0.0, 0.0), 40.0)
         gradient.setColorAt(0.0, QColor(238, 130, 238, 255)) # Violet at center
         gradient.setColorAt(1.0, QColor(148, 0, 211, 200))   # DarkViolet at edge
 
