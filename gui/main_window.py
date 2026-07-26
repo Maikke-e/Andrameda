@@ -4,7 +4,7 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QSpacerItem, QSizePolicy, QFrame
 )
-from PyQt6.QtCore import Qt, QSize, pyqtSignal, QTimer
+from PyQt6.QtCore import Qt, QSize, pyqtSignal, QTimer, QPoint
 from PyQt6.QtGui import QFont, QColor, QPalette, QIcon, QPainter, QBrush, QPen
 
 # A custom widget for the glowing circle in the center
@@ -40,7 +40,7 @@ class GlowingCircleWidget(QWidget):
         pen.setWidth(10)
         pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(pen)
-        painter.drawEllipse(QSize(0, 0).center(), 120, 120)
+        painter.drawEllipse(QPoint(0, 0), 120, 120)
 
         painter.restore()
 
@@ -53,18 +53,18 @@ class GlowingCircleWidget(QWidget):
         pen.setWidth(4)
         pen.setStyle(Qt.PenStyle.DashLine)
         painter.setPen(pen)
-        painter.drawEllipse(QSize(0, 0).center(), 90, 90)
+        painter.drawEllipse(QPoint(0, 0), 90, 90)
 
         painter.restore()
 
         # Draw inner glowing core
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(QColor(0, 255, 255, 255)))
-        painter.drawEllipse(QSize(0, 0).center(), 40, 40)
+        painter.drawEllipse(QPoint(0, 0), 40, 40)
 
         # Soft glow
         painter.setBrush(QBrush(QColor(0, 255, 255, 80)))
-        painter.drawEllipse(QSize(0, 0).center(), 60, 60)
+        painter.drawEllipse(QPoint(0, 0), 60, 60)
 
 class AndromedaMainWindow(QMainWindow):
     command_entered = pyqtSignal(str)
