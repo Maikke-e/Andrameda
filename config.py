@@ -16,11 +16,11 @@ DATA_DIR = BASE_DIR / 'data'
 LOGS_DIR = BASE_DIR / 'logs'
 
 # --- Screenshot Settings ---
-SCREENSHOT_DIR = Path(os.getenv('SCREENSHOT_DIR', r'C:\Users\Andra\Pictures\Andra_Screenshots'))
+SCREENSHOT_DIR = Path(os.getenv('SCREENSHOT_DIR', str(BASE_DIR / 'screenshots')))
 
 # Create directories
 for dir_path in [CACHE_DIR, DATA_DIR, LOGS_DIR, SCREENSHOT_DIR]:
-    dir_path.mkdir(exist_ok=True)
+    dir_path.mkdir(parents=True, exist_ok=True)
 
 # --- Assistant Info ---
 VA_NAME = 'Андромеда'
