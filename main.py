@@ -83,7 +83,15 @@ class AndromedaApp:
             self.telegram_bot = AndromedaTelegramBot()
             
             # Start bot
-            await self.telegram_bot.start()
+            try:
+                await self.telegram_bot.start()
+            except Exception as bot_err:
+                logger.error(f"Telegram Bot failed to start (Network/API error): {bot_err}", exc_info=True)
+                logger.info("Local Voice Listener will continue running without Telegram Bot.")
+
+                # Keep main loop alive so local listener keeps working
+                while self.running:
+                    await asyncio.sleep(1)
             
         except Exception as e:
             logger.error(f"Fatal error: {e}", exc_info=True)

@@ -7,7 +7,12 @@ from qasync import QEventLoop
 from PyQt6.QtCore import QTimer
 
 # Configure logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+import io
+stream_handler = logging.StreamHandler(
+    stream=io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    if hasattr(sys.stdout, 'buffer') else sys.stdout
+)
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', handlers=[stream_handler])
 logger = logging.getLogger(__name__)
 
 from gui.main_window import AndromedaMainWindow

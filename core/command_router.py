@@ -313,10 +313,16 @@ class CommandRouter:
         if messages[-1].get("content") != text:
              messages.append({"role": "user", "content": text})
 
+        # Sanitize messages for Groq API (remove unsupported keys like 'action_type')
+        sanitized_messages = []
+        for msg in messages:
+            sanitized_msg = {k: v for k, v in msg.items() if k in ['role', 'content', 'name', 'tool_calls', 'tool_call_id']}
+            sanitized_messages.append(sanitized_msg)
+
         try:
             response = await self.groq.chat.completions.create(
                 model=GROQ_MODEL,
-                messages=messages,
+                messages=sanitized_messages,
                 tools=self._get_tools(),
                 tool_choice="auto",
                 temperature=0.1,  # Низкая температура для функций
@@ -448,9 +454,15 @@ class CommandRouter:
             # Add conversation history (already includes current user message)
             messages.extend(conversation_history)
             
+            # Sanitize messages for Groq API (remove unsupported keys like 'action_type')
+            sanitized_messages = []
+            for msg in messages:
+                sanitized_msg = {k: v for k, v in msg.items() if k in ['role', 'content', 'name', 'tool_calls', 'tool_call_id']}
+                sanitized_messages.append(sanitized_msg)
+
             response = await self.groq.chat.completions.create(
                 model=GROQ_MODEL,
-                messages=messages,
+                messages=sanitized_messages,
                 temperature=GROQ_TEMPERATURE,
                 max_tokens=GROQ_MAX_TOKENS
             )

@@ -41,12 +41,18 @@ from windows.window_manager import WindowManager
 from reminders.reminder_system import ReminderSystem
 
 # Setup logging
+import io
+stream_handler = logging.StreamHandler(
+    stream=io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    if hasattr(sys.stdout, 'buffer') else sys.stdout
+)
+
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL),
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler(LOG_FILE),
-        logging.StreamHandler()
+        logging.FileHandler(LOG_FILE, encoding='utf-8'),
+        stream_handler
     ]
 )
 logger = logging.getLogger(__name__)
