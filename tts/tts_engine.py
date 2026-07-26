@@ -251,16 +251,9 @@ class TTSEngine:
     
     def switch_engine(self) -> str:
         """
-        Switch between Edge and Silero TTS engines.
-        Returns the new engine name.
+        Engine switching is disabled. Only Silero is supported.
         """
-        if self._current_engine == 'edge':
-            self._current_engine = 'silero'
-            logger.info("Switched to Silero TTS engine")
-        else:
-            self._current_engine = 'edge'
-            logger.info("Switched to Edge TTS engine")
-        
+        logger.warning("Only Silero TTS engine is available")
         return self._current_engine
     
     def set_engine(self, engine: str) -> bool:
@@ -268,30 +261,17 @@ class TTSEngine:
         Set specific TTS engine.
         Returns True if successful.
         """
-        if engine not in ['edge', 'silero']:
+        if engine != 'silero':
             return False
         
-        # Check if Silero is available when trying to switch to it
-        if engine == 'silero' and not self.model:
+        if not self.model:
             logger.warning("Cannot switch to Silero: model not loaded")
             return False
         
         self._current_engine = engine
         logger.info(f"TTS engine set to: {engine}")
         return True
-    
-    async def _speak_edge(self, text: str, emotion: str = 'neutral') -> Optional[str]:
-        """Generate speech using Edge TTS"""
-        try:
-            from tts.edge_tts_engine import EdgeTTSEngine
-            
-            edge_engine = EdgeTTSEngine()
-            return await edge_engine.speak(text, emotion=emotion)
-            
-        except Exception as e:
-            logger.error(f"Edge TTS error: {e}")
-            return None
-    
+
     async def _speak_silero(self, text: str, emotion: str = 'neutral') -> Optional[str]:
         """Generate speech using Silero TTS"""
         if not self.model:
@@ -324,21 +304,9 @@ class TTSEngine:
         """
         Generate speech from text using current engine.
         
-        Automatically falls back to Silero if Edge fails and auto_fallback is enabled.
-        
         Returns path to audio file
         """
-        # Try current engine
-        if self._current_engine == 'edge':
-            audio_path = await self._speak_edge(text, emotion)
-            
-            # If Edge failed and auto fallback is enabled, try Silero
-            if audio_path is None and self._auto_fallback:
-                logger.info("Edge TTS failed, falling back to Silero...")
-                audio_path = await self._speak_silero(text, emotion)
-        else:
-            # Using Silero
-            audio_path = await self._speak_silero(text, emotion)
+        audio_path = await self._speak_silero(text, emotion)
         
         return audio_path
     
@@ -373,25 +341,7 @@ class TTSEngine:
         Stream audio chunks as they are generated.
         
         Yields audio chunks for real-time playback.
-        Falls back to Silero if Edge is unavailable.
         """
-        if self._current_engine == 'edge':
-            try:
-                from tts.edge_tts_engine import EdgeTTSEngine
-                
-                edge_engine = EdgeTTSEngine()
-                if edge_engine.is_available():
-                    # Edge streaming not supported, use non-streaming
-                    audio_path = await self._speak_edge(text, emotion)
-                    if audio_path:
-                        async with aiofiles.open(audio_path, 'rb') as f:
-                            while chunk := await f.read(self.chunk_size):
-                                yield chunk
-                    return
-            except Exception as e:
-                logger.error(f"Edge streaming error: {e}")
-        
-        # Fall back to Silero streaming
         if not self.model or not self.streaming_enabled:
             # Fall back to non-streaming
             audio_path = await self._speak_silero(text, emotion=emotion)

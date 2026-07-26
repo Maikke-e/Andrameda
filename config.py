@@ -58,11 +58,10 @@ TTS_STREAMING_ENABLED = os.getenv('TTS_STREAMING_ENABLED', 'true').lower() == 't
 TTS_STREAMING_CHUNK_SIZE = 1024
 
 # --- TTS Engine Settings ---
-TTS_PRIMARY_ENGINE = os.getenv('TTS_PRIMARY_ENGINE', 'edge')  # 'edge' or 'silero'
+TTS_PRIMARY_ENGINE = os.getenv('TTS_PRIMARY_ENGINE', 'silero')
 TTS_FALLBACK_ENGINE = os.getenv('TTS_FALLBACK_ENGINE', 'silero')
-TTS_EDGE_VOICE = os.getenv('TTS_EDGE_VOICE', 'ru-RU-DmitryNeural')  # or 'ru-RU-SvetlanaNeural'
 TTS_SILERO_SPEAKER = os.getenv('TTS_SILERO_SPEAKER', 'xenia')
-TTS_AUTO_FALLBACK = os.getenv('TTS_AUTO_FALLBACK', 'true').lower() == 'true'
+TTS_AUTO_FALLBACK = False
 
 # --- Context Settings ---
 CONTEXT_MAX_COMMANDS = int(os.getenv('CONTEXT_MAX_COMMANDS', '10'))
